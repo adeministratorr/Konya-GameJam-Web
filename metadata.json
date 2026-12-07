@@ -1,0 +1,8 @@
+{
+  "name": "GençTEK Konya — Konya Game Jam 2026",
+  "description": "GençTEK Konya Dijital Oyun Tasarımı Eğitimi ve 18–20 Aralık 2026 Konya Game Jam resmî etkinlik sitesi ve 8-bit oynanabilir mini oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

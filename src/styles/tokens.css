@@ -1,0 +1,38 @@
+:root {
+  /* Core 8-bit NES-inspired palette */
+  --sky: #6488ff;
+  --sky-light: #89a7ff;
+  --sky-deep: #3f63d6;
+  --brick: #b94c20;
+  --brick-dark: #7d2e0f;
+  --brick-light: #dd6f3e;
+  --gold: #ffd34e;
+  --gold-dark: #c99214;
+  --pipe-green: #43a047;
+  --pipe-green-dark: #256829;
+  --pipe-green-light: #74d378;
+  --underground: #243f89;
+  --underground-dark: #182b62;
+  --night: #141426;
+  --night-elevated: #1e1e38;
+  --cream: #fff1c1;
+  --paper: #fdf9ed;
+  --ink: #141426;
+  --ink-muted: #393b57;
+  --danger: #e53935;
+  --white: #ffffff;
+
+  /* Typography */
+  --font-hud: 'Press Start 2P', 'Pixelify Sans', monospace;
+  --font-pixel: 'Pixelify Sans', 'Press Start 2P', monospace;
+  --font-body: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Pixel grid scale */
+  --tile: 32px;
+  --pixel-border: 4px;
+  --pixel-shadow-offset: 4px;
+  --hud-height: 60px;
+
+  /* Motion */
+  --ease-step: cubic-bezier(0.16, 1, 0.3, 1);
+}

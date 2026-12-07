@@ -1,0 +1,80 @@
+/* Responsive safeguards for 360px - 1440px+ viewports */
+.section-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+@media (min-width: 640px) {
+  .section-container {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .section-container {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+/* Prevent horizontal overflow from decorative elements */
+main,
+section,
+header,
+footer {
+  max-width: 100%;
+}
+
+/* Keep anchored section headings clear of sticky HUD header */
+section[id] {
+  scroll-margin-top: 72px;
+}
+
+@media (min-width: 640px) {
+  section[id] {
+    scroll-margin-top: 104px;
+  }
+}
+
+/* Touch controls sizing & multi-touch stability for mobile game pad */
+.touch-pad-zone {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-pad-btn {
+  min-width: 56px;
+  min-height: 54px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Compact handheld mode on short mobile landscape viewports */
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-handheld-expanded .game-hud-strip {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .pixel-btn {
+    padding: 10px 14px;
+    font-size: 0.875rem;
+  }
+
+  .touch-pad-btn {
+    min-width: 52px;
+    min-height: 52px;
+  }
+}
