@@ -59,9 +59,9 @@ export function Footer({ audio, onToggleMute, onReplayIntro }: FooterProps) {
         <div className="mt-8 bg-white border-4 border-[#FFD34E] p-4 sm:p-5">
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 items-center justify-items-center">
             {[
+              ...EVENT_DATA.stakeholders.institutionalPartners,
               EVENT_DATA.stakeholders.primaryIdentity,
               EVENT_DATA.stakeholders.trainingCommunity,
-              ...EVENT_DATA.stakeholders.institutionalPartners,
               ...EVENT_DATA.stakeholders.schoolContributors,
             ]
               .filter((item) => Boolean(item.logoPath))
@@ -83,24 +83,13 @@ export function Footer({ audio, onToggleMute, onReplayIntro }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t-2 border-[#FFF1C1]/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-body text-[#FFF1C1]/80">
+        <div className="mt-8 pt-6 border-t-2 border-[#FFF1C1]/15 flex items-center justify-between gap-4 text-xs font-body text-[#FFF1C1]/80">
           <div className="flex items-center gap-3">
             <PixelFlagpole className="w-5 h-10 shrink-0" />
-            <div>
-              <p className="font-pixel text-base font-bold text-white">
-                {EVENT_DATA.organizer} · 2026
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#FFD34E]">
-                Kamp Ev Sahibi: Mehmet Tuza Pakpen MTAL · Web ve Tanıtım Materyalleri: Selçuklu MTAL
-              </p>
-              <p className="mt-1 text-[11px] text-[#FFF1C1]/75 max-w-2xl">
-                {EVENT_DATA.sourceNotice}
-              </p>
-            </div>
+            <p className="font-pixel text-base font-bold text-white">
+              {EVENT_DATA.organizer} · 2026
+            </p>
           </div>
-          <p className="text-[11px] text-[#89A7FF] shrink-0">
-            Özgün 8-bit piksel tasarım · Haricî ticari marka ilişkisi yoktur.
-          </p>
         </div>
       </div>
     </footer>

@@ -74,17 +74,7 @@ export function Partners() {
           </p>
         </div>
 
-        {/* Row 1: Primary Organizer (with real uploaded Konya Game Jam emblem) vs Training Community */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-          <StakeholderCard
-            item={stakeholders.primaryIdentity}
-            highlight
-            fallbackLogoPath={EVENT_DATA.eventLogoPath}
-          />
-          <StakeholderCard item={stakeholders.trainingCommunity} />
-        </div>
-
-        {/* Row 2: Three Official Institutional Stakeholders on clean effect-free light band */}
+        {/* Row 1: Official Institutional Stakeholders (YEĞİTEK -> Konya İl MEM -> KTÜN) */}
         <div className="mt-8">
           <p className="font-pixel text-lg font-bold text-[#141426] mb-3">
             Kurumsal Paydaşlar
@@ -96,7 +86,22 @@ export function Partners() {
           </div>
         </div>
 
-        {/* Row 3: Host School & Web/Promo Contributors */}
+        {/* Row 2: Organizer & Training Community (GençTEK Konya -> DOTT) */}
+        <div className="mt-8">
+          <p className="font-pixel text-lg font-bold text-[#141426] mb-3">
+            Yürütücü Ekip ve Eğitim İş Birliği
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <StakeholderCard
+              item={stakeholders.primaryIdentity}
+              highlight
+              fallbackLogoPath={EVENT_DATA.eventLogoPath}
+            />
+            <StakeholderCard item={stakeholders.trainingCommunity} />
+          </div>
+        </div>
+
+        {/* Row 3: Host School & Web/Promo Contributors (Mehmet Tuza Pakpen MTAL -> Selçuklu MTAL) */}
         <div className="mt-8">
           <p className="font-pixel text-lg font-bold text-[#141426] mb-3">
             Ev Sahipliği ve Katkı Sunan Okullar

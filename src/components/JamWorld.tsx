@@ -59,10 +59,10 @@ export function JamWorld() {
 
               <div className="mt-6 pixel-box-light bg-[#141426] p-5">
                 <h3 className="font-pixel text-lg font-bold text-[#FFD34E]">
-                  Müracaat ve Kamp Programı Durumu
+                  Müracaat
                 </h3>
                 <p className="mt-2 font-body text-xs sm:text-sm leading-relaxed text-[#FFF1C1]">
-                  <strong>Müracaat yöntemi bellidir:</strong> Okul GençTEK danışman öğretmenine başvurulur. {camp.scheduleNote}
+                  {EVENT_DATA.application.officialStatement}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-3">
                   <a href="#muracaat" className="pixel-btn pixel-btn-gold text-xs sm:text-sm">

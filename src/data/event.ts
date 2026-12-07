@@ -293,12 +293,19 @@ export const EVENT_DATA: EventData = {
     },
     trainingCommunity: {
       id: 'ktun-game-dev',
-      name: 'Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu',
-      shortName: 'KTÜN DİJİTAL OYUN TASARIMI TOPLULUĞU',
+      name: 'DOTT (Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu)',
+      shortName: 'DOTT · KTÜN OYUN TASARIMI TOPLULUĞU',
       role: 'Eğitim ve Mentörlük İş Birliği',
       logoPath: '/assets/aistudio/image_06e85f7f.png',
     },
     institutionalPartners: [
+      {
+        id: 'meb-yegitek',
+        name: 'Millî Eğitim Bakanlığı Yenilik ve Eğitim Teknolojileri Genel Müdürlüğü (MEB YEĞİTEK)',
+        shortName: 'MEB YEĞİTEK',
+        role: 'Kurumsal Paydaş',
+        logoPath: '/assets/aistudio/image_5afeae43.png',
+      },
       {
         id: 'konya-mem',
         name: 'Konya İl Millî Eğitim Müdürlüğü',
@@ -312,13 +319,6 @@ export const EVENT_DATA: EventData = {
         shortName: 'KONYA TEKNİK ÜNİVERSİTESİ',
         role: 'Kurumsal Paydaş',
         logoPath: '/assets/aistudio/image_9f9565fb.png',
-      },
-      {
-        id: 'meb-yegitek',
-        name: 'Millî Eğitim Bakanlığı Yenilik ve Eğitim Teknolojileri Genel Müdürlüğü (MEB YEĞİTEK)',
-        shortName: 'MEB YEĞİTEK',
-        role: 'Kurumsal Paydaş',
-        logoPath: '/assets/aistudio/image_5afeae43.png',
       },
     ],
     schoolContributors: [
