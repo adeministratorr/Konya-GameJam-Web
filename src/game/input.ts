@@ -16,6 +16,7 @@ export interface InputCallbacks {
 
 export class GameInputController {
   private engaged = false;
+  private dialogOpen = false;
   private keys = new Set<string>();
   private touchState: Record<VirtualControl, boolean> = {
     left: false,
@@ -47,6 +48,13 @@ export class GameInputController {
   public setEngaged(engaged: boolean): void {
     this.engaged = engaged;
     if (!engaged) {
+      this.clearAll();
+    }
+  }
+
+  public setDialogOpen(open: boolean): void {
+    this.dialogOpen = open;
+    if (open) {
       this.clearAll();
     }
   }
@@ -118,6 +126,9 @@ export class GameInputController {
       this.callbacks.onEscape();
       return;
     }
+
+    // While a modal dialog is open, allow Space/Tab/Enter/Arrows to interact normally with dialog buttons
+    if (this.dialogOpen) return;
 
     if (code === 'KeyP') {
       e.preventDefault();

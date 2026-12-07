@@ -94,11 +94,16 @@ export function renderGameFrame(ctx: CanvasRenderingContext2D, state: RenderCont
     time
   );
 
-  // 5. Terminals
+  // 5. Terminals (with clear ! / ✓ completion badge)
   for (const term of level.terminals) {
     const tx = Math.round(term.x - camX);
     const ty = Math.round(term.y);
-    drawTerminal(ctx, tx, ty, time, term.id === 'console_terminal');
+    const done =
+      (term.id === 'goal_terminal' && progress.selectedGoal !== null) ||
+      (term.id === 'theme_terminal' && progress.selectedTheme !== null) ||
+      (term.id === 'bridge_terminal' && progress.bridgeFixed) ||
+      (term.id === 'gate_terminal' && progress.gateOpen);
+    drawTerminal(ctx, tx, ty, time, term.id === 'console_terminal', done);
   }
 
   // 6. NPCs (World 1-2)
@@ -580,7 +585,8 @@ function drawTerminal(
   x: number,
   y: number,
   time: number,
-  isConsole: boolean
+  isConsole: boolean,
+  done: boolean
 ): void {
   const h = isConsole ? 20 : 16;
   const topY = y + 16 - h;
@@ -594,6 +600,22 @@ function drawTerminal(
   ctx.fillRect(x + 4, topY + 4, 8, 2);
   ctx.fillStyle = '#FFD34E';
   ctx.fillRect(x + 4, topY + 7, 5, 1);
+
+  // Clear overhead status badge (! when action needed, ✓ when completed)
+  const bob = Math.floor(time * 3) % 2;
+  ctx.fillStyle = '#141426';
+  ctx.fillRect(x + 4, topY - 10 + bob, 7, 7);
+  ctx.fillStyle = done ? '#43A047' : '#FFD34E';
+  ctx.fillRect(x + 5, topY - 9 + bob, 5, 5);
+  ctx.fillStyle = '#141426';
+  if (done) {
+    ctx.fillRect(x + 6, topY - 7 + bob, 1, 2);
+    ctx.fillRect(x + 7, topY - 6 + bob, 1, 1);
+    ctx.fillRect(x + 8, topY - 8 + bob, 1, 2);
+  } else {
+    ctx.fillRect(x + 7, topY - 8 + bob, 1, 2);
+    ctx.fillRect(x + 7, topY - 5 + bob, 1, 1);
+  }
 }
 
 function drawCoin(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
@@ -700,6 +722,7 @@ function drawExit(
     ctx.fillStyle = unlocked ? '#74D378' : '#8590AD';
     ctx.fillRect(x + 1, y + 1, 4, 8);
     ctx.fillRect(x + 3, y + 9, 4, 23);
+    if (unlocked) drawUnlockedExitArrow(ctx, x + 6, y - 12, time);
     return;
   }
 
@@ -726,4 +749,16 @@ function drawExit(
   ctx.fillRect(x + 5, y + 6, 10, 10);
   ctx.fillStyle = '#FFF1C1';
   ctx.fillRect(x + 13, y + 18, 2, 3);
+  if (unlocked) drawUnlockedExitArrow(ctx, x + 6, y - 12, time);
+}
+
+function drawUnlockedExitArrow(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
+  const bob = Math.floor(time * 4) % 2 === 0 ? 0 : 2;
+  ctx.fillStyle = '#141426';
+  ctx.fillRect(x + 1, y + bob - 1, 6, 5);
+  ctx.fillRect(x - 1, y + bob + 3, 10, 4);
+  ctx.fillStyle = '#74D378';
+  ctx.fillRect(x + 2, y + bob, 4, 4);
+  ctx.fillRect(x, y + bob + 4, 8, 2);
+  ctx.fillRect(x + 2, y + bob + 6, 4, 1);
 }

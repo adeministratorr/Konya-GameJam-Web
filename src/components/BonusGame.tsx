@@ -52,6 +52,8 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
   const dpadRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GameJamQuestEngine | null>(null);
   const expandedModeRef = useRef(false);
+  const dpadPointerIdRef = useRef<number | null>(null);
+  const jumpPointerIdRef = useRef<number | null>(null);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [consoleEngaged, setConsoleEngaged] = useState(false);
@@ -185,72 +187,76 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
     engineRef.current?.setVirtualControl(control, active);
   };
 
-  // Unified slideable left/right D-pad so mobile thumbs can switch direction seamlessly without lifting
+  const ensureActiveForTouch = (): boolean => {
+    if (hud.phase === 'TITLE') {
+      engageAndStart();
+      return false;
+    }
+    if (hud.phase === 'PAUSED') {
+      setConsoleEngaged(true);
+      engineRef.current?.resume();
+    } else if (!consoleEngaged) {
+      setConsoleEngaged(true);
+      engineRef.current?.setEngaged(true);
+    }
+    return true;
+  };
+
+  // Unified slideable left/right D-pad tracked by exact pointerId for reliable multi-touch with Jump
   const applyDpadFromClientX = (clientX: number) => {
     const el = dpadRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const rel = (clientX - rect.left) / Math.max(1, rect.width);
-    if (rel < 0.48) {
+    if (rel < 0.5) {
       updateTouchControl('left', true);
       updateTouchControl('right', false);
-    } else if (rel > 0.52) {
-      updateTouchControl('left', false);
-      updateTouchControl('right', true);
     } else {
       updateTouchControl('left', false);
-      updateTouchControl('right', false);
+      updateTouchControl('right', true);
     }
   };
 
-  const releaseDpad = () => {
+  const releaseDpad = (pointerId?: number) => {
+    if (pointerId !== undefined && dpadPointerIdRef.current !== null && pointerId !== dpadPointerIdRef.current) {
+      return;
+    }
+    dpadPointerIdRef.current = null;
     updateTouchControl('left', false);
     updateTouchControl('right', false);
   };
 
   const handleDpadPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    dpadPointerIdRef.current = e.pointerId;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // Safe fallback
     }
-    if (hud.phase === 'TITLE') {
-      engageAndStart();
-      return;
-    }
-    if (!consoleEngaged) {
-      setConsoleEngaged(true);
-      engineRef.current?.setEngaged(true);
-    }
+    if (!ensureActiveForTouch()) return;
     applyDpadFromClientX(e.clientX);
   };
 
   const handleDpadPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.buttons === 0 && e.pointerType === 'mouse') return;
-    if (activeTouches.left || activeTouches.right || e.pointerType !== 'mouse') {
-      e.preventDefault();
-      applyDpadFromClientX(e.clientX);
-    }
+    if (dpadPointerIdRef.current !== e.pointerId) return;
+    e.preventDefault();
+    applyDpadFromClientX(e.clientX);
   };
 
   const bindActionTouch = (control: 'jump' | 'interact') => ({
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
+      if (control === 'jump') {
+        jumpPointerIdRef.current = e.pointerId;
+      }
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
         // Fallback safely if pointer capture unavailable
       }
-      if (hud.phase === 'TITLE') {
-        engageAndStart();
-        return;
-      }
-      if (!consoleEngaged) {
-        setConsoleEngaged(true);
-        engineRef.current?.setEngaged(true);
-      }
+      if (!ensureActiveForTouch()) return;
       if (control === 'interact') {
         setActiveTouches((prev) => ({ ...prev, interact: true }));
         engineRef.current?.triggerInteract();
@@ -263,16 +269,56 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
       if (control === 'interact') {
         setActiveTouches((prev) => ({ ...prev, interact: false }));
       } else {
+        if (jumpPointerIdRef.current !== null && e.pointerId !== jumpPointerIdRef.current) return;
+        jumpPointerIdRef.current = null;
         updateTouchControl(control, false);
       }
     },
     onPointerCancel: () => {
-      updateTouchControl(control, false);
+      if (control === 'interact') {
+        setActiveTouches((prev) => ({ ...prev, interact: false }));
+      } else {
+        jumpPointerIdRef.current = null;
+        updateTouchControl(control, false);
+      }
     },
     onLostPointerCapture: () => {
-      updateTouchControl(control, false);
+      if (control === 'interact') {
+        setActiveTouches((prev) => ({ ...prev, interact: false }));
+      } else {
+        jumpPointerIdRef.current = null;
+        updateTouchControl(control, false);
+      }
     },
   });
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (hud.phase === 'TITLE') {
+      engageAndStart();
+      return;
+    }
+    if (hud.phase === 'PAUSED') {
+      setConsoleEngaged(true);
+      engineRef.current?.resume();
+      return;
+    }
+    if (hud.phase === 'PLAYING' || hud.phase === 'MICRO_GAME') {
+      if (!consoleEngaged) {
+        setConsoleEngaged(true);
+        engineRef.current?.setEngaged(true);
+      }
+      // Touching directly on canvas interacts when standing near NPC/terminal, otherwise jumps!
+      if (e.pointerType !== 'mouse') {
+        e.preventDefault();
+        if (hud.interactHint) {
+          engineRef.current?.triggerInteract();
+        } else {
+          updateTouchControl('jump', true);
+          window.setTimeout(() => updateTouchControl('jump', false), 180);
+        }
+      }
+    }
+  };
 
   const earnedCount =
     (hud.modules.idea ? 1 : 0) +
@@ -492,15 +538,23 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
               {hud.statusBanner ??
                 hud.interactHint ??
                 (hud.levelId === 'world_1_1'
-                  ? 'Görev: ? bloğuna vur, Güç Mantarını yakala, düşmanların üstüne zıpla ve terminalde hedefini seç.'
+                  ? hud.modules.idea && hud.selectedGoal
+                    ? '1. bölüm hazır! Sağdaki yeşil borudan 2. bölüme geç →'
+                    : `Görev: ? bloğuna vur (${hud.modules.idea ? '✓' : '0/1'}) ve HEDEF TERMİNALİ (E) ile hedef seç (${hud.selectedGoal ? '✓' : 'seçilmedi'}).`
                   : hud.levelId === 'world_1_2'
-                    ? `Görev: 3 takım arkadaşınla konuş (${hud.npcsTalkedCount}/3) ve terminalde temayı seç.`
+                    ? hud.modules.design
+                      ? 'TASARIM modülü tamam! Sağdaki yeşil çıkış kapısından 3. bölüme geç →'
+                      : `Görev: 3 takım arkadaşınla konuş (${hud.npcsTalkedCount}/3) ve TEMA TERMİNALİ (E) ile temayı seç (${hud.selectedTheme ? '✓' : 'seçilmedi'}).`
                     : hud.levelId === 'world_1_3'
-                      ? `Görev: 3 kod parçasını topla (${hud.codeFragmentsCollected}/3), köprü ve kapıyı onar, test bayrağına ulaş.`
+                      ? hud.gateOpen
+                        ? 'Kapı açık! Sağdaki test parkurunu geçip bayrağa ulaş →'
+                        : `Görev: 3 kod parçasını topla (${hud.codeFragmentsCollected}/3) · Köprü (${hud.bridgeFixed ? '✓' : '2 kod'}) · Kapı (${hud.gateOpen ? '✓' : '3 kod'}).`
                       : hud.levelId === 'final_stage'
-                        ? 'Görev: Konsola yaklaş ve E / ETKİLEŞİM ile 4 modüllü kartuşunu yerleştir!'
+                        ? 'Görev: Sahnedeki OYUN KONSOLU (E) ile 4 modüllü kartuşunu yerleştir!'
                         : hud.selectedGoal === 'stars'
-                          ? `Final Mikro Oyun: 3 yıldızı topla (${hud.microStarsCollected}/${hud.microStarsTotal}) ve çıkış kapısına ulaş!`
+                          ? hud.microStarsCollected >= hud.microStarsTotal
+                            ? '3/3 Yıldız tamam! Sağdaki yeşil çıkış kapısına ulaş →'
+                            : `Final Mikro Oyun: 3 yıldızı topla (${hud.microStarsCollected}/${hud.microStarsTotal}) ve çıkış kapısına ulaş!`
                           : 'Final Mikro Oyun: Düşmanları aşarak bölüm sonu bayrağına ulaş!')}
             </span>
             {hud.selectedGoal && (
@@ -517,15 +571,8 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
               ref={canvasRef}
               width={VIEW_WIDTH}
               height={VIEW_HEIGHT}
-              onClick={() => {
-                if (hud.phase === 'TITLE') {
-                  engageAndStart();
-                } else if (hud.phase === 'PAUSED') {
-                  setConsoleEngaged(true);
-                  engineRef.current?.resume();
-                }
-              }}
-              className="w-full h-full block pixelated"
+              onPointerDown={handleCanvasPointerDown}
+              className="w-full h-full block pixelated touch-none"
             />
 
             {/* TITLE OVERLAY */}
@@ -643,125 +690,129 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
             </button>
           )}
 
-          {/* Mobile-Friendly Unclipped Terminal / NPC Dialog */}
+          {/* Centered Viewport Modal for NPC / Terminal Dialogs (never hidden below the fold!) */}
           {hud.phase === 'DIALOG' && hud.dialog && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="game-dialog-title"
-              className="mt-3 pixel-box-gold bg-[#141426] p-4 sm:p-5 text-left"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-hud text-[9px] text-[#74D378]">{hud.dialog.speaker}</p>
-                  <h4
-                    id="game-dialog-title"
-                    className="mt-1 font-pixel text-xl sm:text-2xl font-bold text-[#FFD34E]"
-                  >
-                    {hud.dialog.title}
-                  </h4>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => engineRef.current?.closeDialog()}
-                  className="px-3 py-1.5 min-h-[40px] border-2 border-[#FFF1C1] bg-[#1E1E38] text-xs font-pixel text-white cursor-pointer shrink-0"
-                >
-                  Kapat (Esc)
-                </button>
-              </div>
-
-              <p className="mt-2.5 font-body text-xs sm:text-sm leading-relaxed text-[#FFF1C1]">
-                {hud.dialog.body}
-              </p>
-
-              {hud.dialog.note && (
-                <p className="mt-2 font-body text-[11px] text-[#89A7FF]">{hud.dialog.note}</p>
-              )}
-
-              {hud.dialog.choices && hud.dialog.choices.length > 0 ? (
-                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {hud.dialog.choices.map((choice) => (
-                    <button
-                      key={choice.id}
-                      type="button"
-                      disabled={choice.disabled}
-                      onClick={() => engineRef.current?.selectDialogOption(choice.id)}
-                      className={`w-full text-left p-3 min-h-[52px] border-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                        choice.active
-                          ? 'border-[#FFD34E] bg-[#243F89] text-white'
-                          : 'border-[#FFF1C1]/50 bg-[#1E1E38] text-[#FFF1C1] hover:border-[#FFD34E]'
-                      }`}
+            <div className="fixed inset-0 z-[110] bg-[#141426]/80 flex items-center justify-center p-4 overflow-y-auto">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="game-dialog-title"
+                className="w-full max-w-xl pixel-box-gold bg-[#141426] p-4 sm:p-6 text-left max-h-[90dvh] overflow-y-auto"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-hud text-[9px] text-[#74D378]">{hud.dialog.speaker}</p>
+                    <h4
+                      id="game-dialog-title"
+                      className="mt-1 font-pixel text-xl sm:text-2xl font-bold text-[#FFD34E]"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-pixel text-sm sm:text-base font-bold text-[#FFD34E] flex items-center gap-2">
-                          {choice.previewColor && (
-                            <span
-                              aria-hidden="true"
-                              className="inline-block w-4 h-4 border-2 border-white shrink-0"
-                              style={{ backgroundColor: choice.previewColor }}
-                            />
-                          )}
-                          {choice.label}
-                        </span>
-                        {choice.active && (
-                          <span className="font-hud text-[8px] text-[#74D378]">SEÇİLİ</span>
-                        )}
-                      </div>
-                      <p className="mt-1 font-body text-xs text-[#FFF1C1]/85">
-                        {choice.description}
-                      </p>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-4">
+                      {hud.dialog.title}
+                    </h4>
+                  </div>
                   <button
                     type="button"
                     onClick={() => engineRef.current?.closeDialog()}
-                    className="pixel-btn pixel-btn-gold text-xs sm:text-sm w-full sm:w-auto"
+                    className="px-3 py-1.5 min-h-[40px] border-2 border-[#FFF1C1] bg-[#1E1E38] text-xs font-pixel text-white cursor-pointer shrink-0"
                   >
-                    Devam Et (Esc)
+                    Kapat (Esc)
                   </button>
                 </div>
-              )}
+
+                <p className="mt-2.5 font-body text-xs sm:text-sm leading-relaxed text-[#FFF1C1]">
+                  {hud.dialog.body}
+                </p>
+
+                {hud.dialog.note && (
+                  <p className="mt-2 font-body text-[11px] text-[#89A7FF]">{hud.dialog.note}</p>
+                )}
+
+                {hud.dialog.choices && hud.dialog.choices.length > 0 ? (
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {hud.dialog.choices.map((choice) => (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        disabled={choice.disabled}
+                        onClick={() => engineRef.current?.selectDialogOption(choice.id)}
+                        className={`w-full text-left p-3 min-h-[52px] border-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          choice.active
+                            ? 'border-[#FFD34E] bg-[#243F89] text-white'
+                            : 'border-[#FFF1C1]/50 bg-[#1E1E38] text-[#FFF1C1] hover:border-[#FFD34E]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-pixel text-sm sm:text-base font-bold text-[#FFD34E] flex items-center gap-2">
+                            {choice.previewColor && (
+                              <span
+                                aria-hidden="true"
+                                className="inline-block w-4 h-4 border-2 border-white shrink-0"
+                                style={{ backgroundColor: choice.previewColor }}
+                              />
+                            )}
+                            {choice.label}
+                          </span>
+                          {choice.active && (
+                            <span className="font-hud text-[8px] text-[#74D378]">SEÇİLİ</span>
+                          )}
+                        </div>
+                        <p className="mt-1 font-body text-xs text-[#FFF1C1]/85">
+                          {choice.description}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.closeDialog()}
+                      className="pixel-btn pixel-btn-gold text-xs sm:text-sm w-full sm:w-auto"
+                    >
+                      Devam Et (Esc)
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          {/* Restart Confirmation Card */}
+          {/* Centered Restart Confirmation Modal */}
           {confirmRestart && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Yeniden başlatma onayı"
-              className="mt-3 pixel-box-gold bg-[#141426] p-4 text-center"
-            >
-              <h4 className="font-pixel text-xl font-bold text-[#FFD34E]">
-                Oyunu Yeniden Başlat?
-              </h4>
-              <p className="mt-1.5 font-body text-xs text-[#FFF1C1]">
-                Mevcut ilerleme sıfırlanarak WORLD 1-1 başlangıcına dönülecek.
-              </p>
-              <div className="mt-3 flex flex-wrap justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmRestart(false);
-                    engageAndStart();
-                  }}
-                  className="pixel-btn pixel-btn-brick text-xs"
-                >
-                  Evet, Sıfırla
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmRestart(false);
-                    engineRef.current?.resume();
-                  }}
-                  className="pixel-btn pixel-btn-cream text-xs"
-                >
-                  Vazgeç
-                </button>
+            <div className="fixed inset-0 z-[110] bg-[#141426]/80 flex items-center justify-center p-4">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Yeniden başlatma onayı"
+                className="w-full max-w-md pixel-box-gold bg-[#141426] p-5 text-center"
+              >
+                <h4 className="font-pixel text-xl font-bold text-[#FFD34E]">
+                  Oyunu Yeniden Başlat?
+                </h4>
+                <p className="mt-1.5 font-body text-xs text-[#FFF1C1]">
+                  Mevcut ilerleme sıfırlanarak WORLD 1-1 başlangıcına dönülecek.
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmRestart(false);
+                      engageAndStart();
+                    }}
+                    className="pixel-btn pixel-btn-brick text-xs"
+                  >
+                    Evet, Sıfırla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmRestart(false);
+                      engineRef.current?.resume();
+                    }}
+                    className="pixel-btn pixel-btn-cream text-xs"
+                  >
+                    Vazgeç
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -835,7 +886,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
           )}
 
           {/* Ergonomic Slideable Multi-Touch Handheld Controls (Phone & Tablet Ready!) */}
-          <div className="touch-pad-zone mt-3 pt-2 flex items-center justify-between gap-2 select-none">
+          <div className="touch-pad-zone mt-3 pt-2 pb-[env(safe-area-inset-bottom)] flex items-center justify-between gap-2 sm:gap-3 select-none">
             {/* Unified Slideable Left/Right D-Pad */}
             <div
               ref={dpadRef}
@@ -844,16 +895,16 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
               onContextMenu={(e) => e.preventDefault()}
               onPointerDown={handleDpadPointerDown}
               onPointerMove={handleDpadPointerMove}
-              onPointerUp={releaseDpad}
-              onPointerCancel={releaseDpad}
-              onLostPointerCapture={releaseDpad}
-              className="touch-pad-zone grid grid-cols-2 gap-1.5 bg-[#141426] p-1.5 border-4 border-[#090914] shadow-[4px_4px_0_#070712]"
+              onPointerUp={(e) => releaseDpad(e.pointerId)}
+              onPointerCancel={(e) => releaseDpad(e.pointerId)}
+              onLostPointerCapture={(e) => releaseDpad(e.pointerId)}
+              className="touch-pad-zone flex-1 max-w-[172px] grid grid-cols-2 gap-1.5 bg-[#141426] p-1.5 border-4 border-[#090914] shadow-[4px_4px_0_#070712]"
             >
               <button
                 type="button"
                 tabIndex={-1}
                 aria-label="Sola yürü"
-                className={`touch-pad-btn pointer-events-none font-pixel font-bold text-2xl flex items-center justify-center border-2 min-w-[64px] min-h-[58px] ${
+                className={`touch-pad-btn pointer-events-none font-pixel font-bold text-2xl flex items-center justify-center border-2 w-full min-h-[62px] ${
                   activeTouches.left
                     ? 'bg-[#6488FF] text-white border-white translate-y-[2px]'
                     : 'bg-[#1E1E38] text-[#FFF1C1] border-[#FFF1C1]/70'
@@ -865,7 +916,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                 type="button"
                 tabIndex={-1}
                 aria-label="Sağa yürü"
-                className={`touch-pad-btn pointer-events-none font-pixel font-bold text-2xl flex items-center justify-center border-2 min-w-[64px] min-h-[58px] ${
+                className={`touch-pad-btn pointer-events-none font-pixel font-bold text-2xl flex items-center justify-center border-2 w-full min-h-[62px] ${
                   activeTouches.right
                     ? 'bg-[#6488FF] text-white border-white translate-y-[2px]'
                     : 'bg-[#1E1E38] text-[#FFF1C1] border-[#FFF1C1]/70'
@@ -880,27 +931,31 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
             </p>
 
             {/* Right Thumb Action Buttons (E + Big Jump) */}
-            <div className="touch-pad-zone flex items-center gap-2" role="group" aria-label="Aksiyon kontrolleri">
+            <div
+              className="touch-pad-zone flex-1 max-w-[184px] lg:max-w-none lg:flex-none flex items-center justify-end gap-2"
+              role="group"
+              aria-label="Aksiyon kontrolleri"
+            >
               <button
                 type="button"
                 aria-label="NPC veya terminal ile etkileşim"
                 {...bindActionTouch('interact')}
-                className={`touch-pad-btn pixel-btn text-xs sm:text-sm px-3.5 sm:px-4 min-w-[58px] min-h-[58px] ${
+                className={`touch-pad-btn pixel-btn text-xs sm:text-sm px-3 sm:px-4 min-w-[54px] min-h-[62px] ${
                   activeTouches.interact
                     ? 'bg-[#74D378] text-[#141426] translate-y-[2px]'
                     : hud.interactHint
-                      ? 'pixel-btn-green ring-2 ring-[#FFD34E]'
+                      ? 'pixel-btn-green ring-4 ring-[#FFD34E]'
                       : 'pixel-btn-green'
                 }`}
               >
-                <span className="sm:hidden font-bold text-base">E</span>
+                <span className="sm:hidden font-bold text-base">AÇ</span>
                 <span className="hidden sm:inline">ETKİLEŞİM (E)</span>
               </button>
               <button
                 type="button"
                 aria-label="Zıpla"
                 {...bindActionTouch('jump')}
-                className={`touch-pad-btn pixel-btn text-xs sm:text-sm px-4 sm:px-5 min-w-[76px] min-h-[58px] ${
+                className={`touch-pad-btn pixel-btn text-xs sm:text-sm px-3.5 sm:px-5 flex-1 sm:flex-none min-w-[82px] min-h-[62px] ${
                   activeTouches.jump
                     ? 'bg-[#FFF1C1] text-[#141426] translate-y-[2px]'
                     : 'pixel-btn-gold'

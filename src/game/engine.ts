@@ -141,6 +141,7 @@ export class GameJamQuestEngine {
     this.confetti = [];
     this.popups = [];
     this.dialog = null;
+    this.input.setDialogOpen(false);
     this.statusBanner = null;
     this.loadLevel('world_1_1', true);
     this.phase = 'PLAYING';
@@ -183,6 +184,7 @@ export class GameJamQuestEngine {
   public closeDialog(): void {
     if (this.phase === 'DIALOG') {
       this.dialog = null;
+      this.input.setDialogOpen(false);
       this.phase = this.level.id === 'micro_game' ? 'MICRO_GAME' : 'PLAYING';
       this.input.clearAll();
       this.emitHud(true);
@@ -392,13 +394,15 @@ export class GameJamQuestEngine {
       // Spawn reward Power-Up Mushroom when TASARIM module is earned!
       this.spawnPowerUpMushroom(this.player.x + 8, this.player.y - 18, -38);
       this.spawnPopup(this.player.x, this.player.y - 12, 'TASARIM +100', '#FFD34E');
-      this.showBanner('TASARIM modülü kazanıldı (+100)! Ödül Güç Mantarı düştü!');
+      this.showBanner('TASARIM modülü kazanıldı (+100)! Sağdaki yeşil çıkış kapısından 3. bölüme geç!');
     } else if (this.progress.selectedTheme !== null) {
-      const remaining = 3 - this.progress.npcsTalked.size;
+      const missingNpcs = this.level.npcs
+        .filter((n) => !this.progress.npcsTalked.has(n.id))
+        .map((n) => n.name);
       this.showBanner(
-        remaining > 0
-          ? `Tema seçildi (${this.progress.selectedTheme === 'day' ? 'Gündüz' : 'Gece'}). ${remaining} takım arkadaşınla daha konuş!`
-          : 'Tema güncellendi! Atölye çıkışına ilerle.'
+        missingNpcs.length > 0
+          ? `Tema seçildi (${this.progress.selectedTheme === 'day' ? 'Gündüz' : 'Gece'}). Eksik konuşma: ${missingNpcs.join(', ')}!`
+          : 'Tema güncellendi! Sağdaki yeşil çıkış kapısına ilerle.'
       );
     }
   }
@@ -721,7 +725,7 @@ export class GameJamQuestEngine {
     this.interactHint = null;
 
     for (const npc of this.level.npcs) {
-      if (rectsOverlap(this.player.x - 10, this.player.y - 4, this.player.w + 20, this.player.h + 8, npc.x, npc.y, 14, 16)) {
+      if (rectsOverlap(this.player.x - 14, this.player.y - 6, this.player.w + 28, this.player.h + 12, npc.x, npc.y, 14, 16)) {
         this.nearbyPrompt = { x: npc.x + 2, y: npc.y, text: 'E' };
         this.interactHint = `${npc.name} ile konuşmak için E tuşuna bas`;
         if (interactPressed) {
@@ -741,7 +745,7 @@ export class GameJamQuestEngine {
     }
 
     for (const term of this.level.terminals) {
-      if (rectsOverlap(this.player.x - 10, this.player.y - 4, this.player.w + 20, this.player.h + 8, term.x, term.y, 16, 16)) {
+      if (rectsOverlap(this.player.x - 14, this.player.y - 6, this.player.w + 28, this.player.h + 12, term.x, term.y, 16, 16)) {
         this.nearbyPrompt = { x: term.x + 3, y: term.y, text: 'E' };
         this.interactHint = `${term.label} için E tuşuna bas`;
         if (interactPressed) {
@@ -755,7 +759,7 @@ export class GameJamQuestEngine {
   private openDialog(dialog: ActiveDialog): void {
     this.dialog = dialog;
     this.phase = 'DIALOG';
-    this.input.clearAll();
+    this.input.setDialogOpen(true);
     this.emitHud(true);
   }
 
@@ -908,7 +912,17 @@ export class GameJamQuestEngine {
 
     if (this.level.id === 'world_1_2') {
       if (!this.progress.modules.design) {
-        this.showBanner('3 takım arkadaşınla konuş ve TEMA TERMİNALİ ile temayı seç!');
+        const missingNpcs = this.level.npcs
+          .filter((n) => !this.progress.npcsTalked.has(n.id))
+          .map((n) => n.name);
+        const parts: string[] = [];
+        if (missingNpcs.length > 0) {
+          parts.push(`Konuşmadığın ekip üyesi: ${missingNpcs.join(', ')}`);
+        }
+        if (this.progress.selectedTheme === null) {
+          parts.push('TEMA TERMİNALİ (E) ile Gündüz/Gece teması seç');
+        }
+        this.showBanner(`Çıkış kilitli! ${parts.join(' · ')}.`);
         return;
       }
       this.progress.jamHours = 24;

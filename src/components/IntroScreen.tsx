@@ -98,7 +98,8 @@ export function IntroScreen({
     >
       {/* Active retro overworld canvas inside CRT frame */}
       <div
-        className={`relative flex min-h-[100dvh] flex-1 flex-col justify-between bg-[#6488FF] text-white ${
+        onClick={() => triggerStart(false)}
+        className={`relative flex min-h-[100dvh] flex-1 flex-col justify-between bg-[#6488FF] text-white cursor-pointer ${
           phase === 'boot' ? 'animate-crt-open' : ''
         }`}
       >
@@ -162,7 +163,10 @@ export function IntroScreen({
             <button
               ref={startBtnRef}
               type="button"
-              onClick={() => triggerStart(false)}
+              onClick={(e) => {
+                e.stopPropagation();
+                triggerStart(false);
+              }}
               className="pixel-btn pixel-btn-gold text-sm sm:text-base px-6 py-3 w-full sm:w-auto"
             >
               <span className={phase === 'ready' ? 'animate-blink-prompt' : ''}>
@@ -175,7 +179,10 @@ export function IntroScreen({
           </div>
 
           {/* Accessible Pre-Start Controls */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 w-full max-w-sm">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="mt-4 flex flex-wrap items-center justify-center gap-2.5 w-full max-w-sm"
+          >
             <button
               type="button"
               data-intro-action="secondary"

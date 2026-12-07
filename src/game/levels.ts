@@ -207,15 +207,14 @@ export function createWorld1_2(): LevelDefinition {
   // Solid computer lab / workshop floor
   fillGround(grid, 0, cols - 1, 11);
 
-  // Connected, easily reachable studio platforms (all gaps <= 2 tiles, height steps <= 2 tiles!)
-  setPlatform(grid, 11, 16, 9); // +2 tiles from floor
-  setPlatform(grid, 18, 20, 9); // 1-tile gap stepping bridge
-  setPlatform(grid, 22, 29, 8); // 1-tile gap, +1 tile up (holds Piksel Sanatçısı NPC)
-  setPlatform(grid, 31, 33, 9); // 1-tile gap stepping stone down
-  setPlatform(grid, 35, 40, 9); // 1-tile gap right terrace
+  // Effortless 1-tile-step staircase to upper studio terrace (zero hidden overhangs!)
+  setPlatform(grid, 12, 15, 10); // +1 tile up from floor
+  setPlatform(grid, 17, 21, 9); // +1 tile up, 1-tile gap
+  setPlatform(grid, 23, 30, 8); // +1 tile up, wide terrace for Piksel Sanatçısı NPC
+  setPlatform(grid, 32, 34, 9); // stepping stone back down toward open floor
 
-  // Power-Up Mushroom block reachable from Platform 1 (row 9 -> block at row 6)
-  grid[6][14] = 'M';
+  // Power-Up Mushroom block reachable from Platform 2 (row 9 -> block at row 6)
+  grid[6][19] = 'M';
 
   return {
     id: 'world_1_2',
@@ -228,13 +227,13 @@ export function createWorld1_2(): LevelDefinition {
     grid,
     spawnX: 2 * TILE_SIZE,
     spawnY: 9 * TILE_SIZE,
-    checkpoint: { x: 24 * TILE_SIZE, y: 10 * TILE_SIZE },
+    checkpoint: { x: 24 * TILE_SIZE, y: 7 * TILE_SIZE },
     exit: { x: 49 * TILE_SIZE, y: 9 * TILE_SIZE, kind: 'door' },
     coins: [
-      { id: '1_2_c1', x: 12 * TILE_SIZE + 4, y: 7 * TILE_SIZE + 4 },
-      { id: '1_2_c2', x: 19 * TILE_SIZE + 4, y: 7 * TILE_SIZE + 4 },
-      { id: '1_2_c3', x: 27 * TILE_SIZE + 4, y: 6 * TILE_SIZE + 4 },
-      { id: '1_2_c4', x: 37 * TILE_SIZE + 4, y: 7 * TILE_SIZE + 4 },
+      { id: '1_2_c1', x: 13 * TILE_SIZE + 4, y: 8 * TILE_SIZE + 4 },
+      { id: '1_2_c2', x: 18 * TILE_SIZE + 4, y: 7 * TILE_SIZE + 4 },
+      { id: '1_2_c3', x: 28 * TILE_SIZE + 4, y: 6 * TILE_SIZE + 4 },
+      { id: '1_2_c4', x: 33 * TILE_SIZE + 4, y: 7 * TILE_SIZE + 4 },
     ],
     codeFragments: [],
     stars: [],
@@ -252,7 +251,7 @@ export function createWorld1_2(): LevelDefinition {
         id: 'artist',
         name: 'Piksel Sanatçısı',
         role: '8-Bit Görsel ve Atmosfer',
-        x: 24 * TILE_SIZE,
+        x: 26 * TILE_SIZE,
         y: 7 * TILE_SIZE,
         color: '#6488FF',
         speech: 'Az renkli keskin piksel paletiyle karakterlere ve sahnelere kimlik kazandırıyorum.',
@@ -261,7 +260,7 @@ export function createWorld1_2(): LevelDefinition {
         id: 'programmer',
         name: 'Yazılımcı',
         role: 'Oyun Mekaniği ve Fizik',
-        x: 33 * TILE_SIZE,
+        x: 37 * TILE_SIZE,
         y: 10 * TILE_SIZE,
         color: '#74D378',
         speech: 'Hareket fiziği, çarpışma ve görev durumlarını çalışan koda dönüştürüyorum.',
@@ -279,20 +278,20 @@ export function createWorld1_2(): LevelDefinition {
       {
         id: '1_2_bug_1',
         kind: 'bug',
-        x: 16 * TILE_SIZE,
+        x: 18 * TILE_SIZE,
         y: 10 * TILE_SIZE + 4,
-        minX: 13 * TILE_SIZE,
-        maxX: 22 * TILE_SIZE,
-        vx: 32,
+        minX: 16 * TILE_SIZE,
+        maxX: 25 * TILE_SIZE,
+        vx: 30,
         alive: true,
       },
       {
         id: '1_2_bot_1',
         kind: 'bot',
-        x: 36 * TILE_SIZE,
-        y: 8 * TILE_SIZE + 4,
-        minX: 35 * TILE_SIZE,
-        maxX: 39 * TILE_SIZE,
+        x: 29 * TILE_SIZE,
+        y: 10 * TILE_SIZE + 4,
+        minX: 27 * TILE_SIZE,
+        maxX: 34 * TILE_SIZE,
         vx: 28,
         alive: true,
       },

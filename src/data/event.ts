@@ -128,7 +128,7 @@ export const EVENT_DATA: EventData = {
   eventName: 'Dijital Oyun Tasarımı Eğitimi ve Konya Game Jam 2026',
   shortTitle: 'GAME JAM 2026',
   slogan: 'Bu kez oyunu oynayan değil, tasarlayan sen ol!',
-  creativeLine: '48 saat. Bir fikir. Bir takım. Bir oyun.',
+  creativeLine: '48 saat. Her takım kendi fikriyle kendi oyununu geliştirecek. Takımını Kur!',
   organizer: 'GençTEK Konya',
   trainingPartner: 'Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu',
   purpose:

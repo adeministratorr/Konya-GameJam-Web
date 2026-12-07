@@ -151,9 +151,9 @@ export function stepPhysics(
     events.jumped = true;
   }
 
-  // Variable jump height (short hop when releasing jump early)
-  if (!input.jumpHeld && player.vy < -100) {
-    player.vy *= 0.85;
+  // Variable jump height (gentle short-hop cut so quick taps still clear 2-tile steps easily)
+  if (!input.jumpHeld && player.vy < -175) {
+    player.vy *= 0.9;
   }
 
   // Gravity
@@ -212,18 +212,21 @@ export function stepPhysics(
     }
   } else {
     const topRow = Math.floor(player.y / TILE_SIZE);
+    let hitCeiling = false;
     for (let c = leftColY; c <= rightColY; c++) {
       const tile = getTile(level, c, topRow);
       if (isSolidTile(tile)) {
+        hitCeiling = true;
         if (tile === 'Q') {
           events.bumpedQuestionBlock = true;
         } else if (tile === 'M') {
           events.bumpedPowerBlock = { col: c, row: topRow };
         }
-        player.y = (topRow + 1) * TILE_SIZE + 0.01;
-        player.vy = 18;
-        break;
       }
+    }
+    if (hitCeiling) {
+      player.y = (topRow + 1) * TILE_SIZE + 0.01;
+      player.vy = 18;
     }
   }
 
