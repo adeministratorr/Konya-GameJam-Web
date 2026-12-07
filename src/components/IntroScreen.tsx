@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EVENT_DATA } from '../data/event';
 import { retroAudio } from '../game/audio';
 import {
@@ -9,27 +9,41 @@ import {
   PixelPipe,
 } from './PixelArt';
 
+export type IntroStartMode = 'default' | 'sound' | 'silent' | 'direct';
+
 interface IntroScreenProps {
   visible: boolean;
   muted: boolean;
-  onToggleMute: () => void;
+  onSetMuted: (muted: boolean) => void;
   onComplete: () => void;
 }
 
 export function IntroScreen({
   visible,
   muted,
-  onToggleMute,
+  onSetMuted,
   onComplete,
 }: IntroScreenProps) {
   const [phase, setPhase] = useState<'boot' | 'ready' | 'starting'>('boot');
   const startedRef = useRef(false);
   const startBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const timersRef = useRef<number[]>([]);
+
+  const clearTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      clearTimers();
+      startedRef.current = false;
+      return;
+    }
     startedRef.current = false;
-    setPhase('boot');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const bootTimer = window.setTimeout(
       () => {
@@ -38,57 +52,102 @@ export function IntroScreen({
       },
       reduced ? 60 : 280
     );
-    return () => window.clearTimeout(bootTimer);
-  }, [visible]);
+    timersRef.current.push(bootTimer);
+    return () => {
+      clearTimers();
+    };
+  }, [visible, clearTimers]);
 
-  const triggerStart = (skipAudio = false) => {
-    if (startedRef.current) return;
-    startedRef.current = true;
+  const triggerStart = useCallback(
+    (mode: IntroStartMode = 'default') => {
+      if (startedRef.current) return;
+      startedRef.current = true;
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (!skipAudio) {
-      retroAudio.unlock();
-      if (!muted) {
+      if (mode === 'silent') {
+        onSetMuted(true);
+      } else if (mode === 'sound') {
+        if (muted) {
+          onSetMuted(false);
+        } else {
+          retroAudio.unlock();
+        }
         retroAudio.playSfx('start');
-        window.setTimeout(() => retroAudio.playSfx('jump'), 180);
+        const jumpSfxTimer = window.setTimeout(() => retroAudio.playSfx('jump'), 180);
+        timersRef.current.push(jumpSfxTimer);
+      } else if (mode === 'default') {
+        if (!muted) {
+          retroAudio.unlock();
+          retroAudio.playSfx('start');
+          const jumpSfxTimer = window.setTimeout(() => retroAudio.playSfx('jump'), 180);
+          timersRef.current.push(jumpSfxTimer);
+        }
       }
-    }
+      // mode === 'direct': intentionally unlocks nothing and triggers zero audio
 
-    setPhase('starting');
+      setPhase('starting');
 
-    window.setTimeout(
-      () => {
+      const delay = mode === 'direct' || reduced ? 80 : 880;
+      const doneTimer = window.setTimeout(() => {
+        setPhase('boot');
         onComplete();
-      },
-      reduced ? 120 : 880
-    );
-  };
+      }, delay);
+      timersRef.current.push(doneTimer);
+    },
+    [muted, onComplete, onSetMuted]
+  );
 
   useEffect(() => {
     if (!visible) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (startedRef.current) return;
+
+      // Modal keyboard focus trap (Tab / Shift+Tab stays inside IntroScreen)
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement as HTMLElement | null;
+          if (e.shiftKey) {
+            if (!active || active === first || !dialogRef.current.contains(active)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else if (!active || active === last || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+
       if (e.code === 'KeyP' || e.code === 'Enter') {
         const active = document.activeElement as HTMLElement | null;
         if (e.code === 'Enter' && active?.dataset?.introAction === 'secondary') {
           return;
         }
         e.preventDefault();
-        triggerStart(false);
+        triggerStart('default');
       } else if (e.code === 'Escape') {
         e.preventDefault();
-        triggerStart(true);
+        triggerStart('direct');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [visible, muted]);
+  }, [visible, triggerStart]);
 
   if (!visible) return null;
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="GençTEK Konya Game Jam 2026 açılış ekranı"
@@ -98,8 +157,7 @@ export function IntroScreen({
     >
       {/* Active retro overworld canvas inside CRT frame */}
       <div
-        onClick={() => triggerStart(false)}
-        className={`relative flex min-h-[100dvh] flex-1 flex-col justify-between bg-[#6488FF] text-white cursor-pointer ${
+        className={`relative flex min-h-[100dvh] flex-1 flex-col justify-between bg-[#6488FF] text-white ${
           phase === 'boot' ? 'animate-crt-open' : ''
         }`}
       >
@@ -159,14 +217,11 @@ export function IntroScreen({
           </div>
 
           {/* Primary Start Action */}
-          <div className="mt-4 sm:mt-5 flex flex-col items-center gap-2.5 w-full max-w-sm">
+          <div className="mt-4 sm:mt-5 flex flex-col items-center gap-2.5 w-full max-w-md">
             <button
               ref={startBtnRef}
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                triggerStart(false);
-              }}
+              onClick={() => triggerStart('default')}
               className="pixel-btn pixel-btn-gold text-sm sm:text-base px-6 py-3 w-full sm:w-auto"
             >
               <span className={phase === 'ready' ? 'animate-blink-prompt' : ''}>
@@ -174,32 +229,38 @@ export function IntroScreen({
               </span>
             </button>
             <p className="font-body text-xs font-semibold text-[#141426] bg-[#FFF1C1]/95 px-3 py-1 border-2 border-[#141426]">
-              P tuşuna bas veya ekrana dokun
+              P / Enter tuşuna bas veya aşağıdan ses tercihini seç
             </p>
           </div>
 
-          {/* Accessible Pre-Start Controls */}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="mt-4 flex flex-wrap items-center justify-center gap-2.5 w-full max-w-sm"
-          >
+          {/* Explicit Audio-Intent Controls: Sound Start / Silent Start / Direct Entry */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 w-full max-w-md">
             <button
               type="button"
               data-intro-action="secondary"
-              onClick={onToggleMute}
-              className="pixel-btn pixel-btn-cream text-xs flex-1 sm:flex-none"
-              aria-pressed={muted}
+              onClick={() => triggerStart('sound')}
+              className="pixel-btn pixel-btn-green text-xs flex-1 sm:flex-none"
             >
-              <PixelIcon kind={muted ? 'soundOff' : 'soundOn'} className="w-4 h-4" />
-              <span>{muted ? 'Sesi Aç' : 'Sesi Kapat'}</span>
+              <PixelIcon kind="soundOn" className="w-4 h-4" />
+              <span>Sesli Başlat</span>
             </button>
             <button
               type="button"
               data-intro-action="secondary"
-              onClick={() => triggerStart(true)}
-              className="pixel-btn pixel-btn-night text-xs flex-1 sm:flex-none"
+              onClick={() => triggerStart('silent')}
+              className="pixel-btn pixel-btn-cream text-xs flex-1 sm:flex-none"
+              aria-pressed={muted}
             >
-              Doğrudan Geç
+              <PixelIcon kind="soundOff" className="w-4 h-4" />
+              <span>Sessiz Başlat</span>
+            </button>
+            <button
+              type="button"
+              data-intro-action="secondary"
+              onClick={() => triggerStart('direct')}
+              className="pixel-btn pixel-btn-night text-xs w-full sm:w-auto"
+            >
+              Doğrudan Siteye Geç
             </button>
           </div>
         </div>

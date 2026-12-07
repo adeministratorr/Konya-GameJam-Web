@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ApplicationInfo } from './components/ApplicationInfo';
-import { BonusGame } from './components/BonusGame';
 import { EventHero } from './components/EventHero';
 import { FAQ } from './components/FAQ';
 import { Footer } from './components/Footer';
+import { GameSection } from './components/GameSection';
 import { Hud, ScrollWorldStage } from './components/Hud';
 import { IntroScreen } from './components/IntroScreen';
 import { JamWorld } from './components/JamWorld';
@@ -93,7 +93,25 @@ export default function App() {
       // Ignore storage errors
     }
     setShowIntro(false);
+    window.requestAnimationFrame(() => {
+      const heading = document.getElementById('hero-heading');
+      heading?.focus();
+    });
   };
+
+  // Focus hash target on direct deep-link arrival
+  useEffect(() => {
+    if (showIntro) return;
+    const hash = window.location.hash;
+    if (!hash || hash.length <= 1) return;
+    const target = document.getElementById(hash.slice(1));
+    if (target) {
+      if (!target.hasAttribute('tabindex')) {
+        target.setAttribute('tabindex', '-1');
+      }
+      target.focus({ preventScroll: false });
+    }
+  }, [showIntro]);
 
   const handleReplayIntro = () => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -125,39 +143,45 @@ export default function App() {
       <IntroScreen
         visible={showIntro}
         muted={audio.muted}
-        onToggleMute={() => retroAudio.toggleMute()}
+        onSetMuted={(muted) => retroAudio.setMuted(muted)}
         onComplete={handleIntroComplete}
       />
 
-      <Hud
-        activeStage={activeStage}
-        cartridgeStage={cartridgeStage}
-        audio={audio}
-        crtEnabled={crtEnabled}
-        onToggleMute={() => retroAudio.toggleMute()}
-        onMusicVolume={(v) => retroAudio.setMusicVolume(v)}
-        onSfxVolume={(v) => retroAudio.setSfxVolume(v)}
-        onToggleCrt={handleToggleCrt}
-        onReplayIntro={handleReplayIntro}
-      />
+      <div
+        className="flex flex-1 flex-col"
+        aria-hidden={showIntro || undefined}
+        {...(showIntro ? { inert: true } : {})}
+      >
+        <Hud
+          activeStage={activeStage}
+          cartridgeStage={cartridgeStage}
+          audio={audio}
+          crtEnabled={crtEnabled}
+          onToggleMute={() => retroAudio.toggleMute()}
+          onMusicVolume={(v) => retroAudio.setMusicVolume(v)}
+          onSfxVolume={(v) => retroAudio.setSfxVolume(v)}
+          onToggleCrt={handleToggleCrt}
+          onReplayIntro={handleReplayIntro}
+        />
 
-      <main id="main-content" className="flex-1">
-        <EventHero />
-        <WorldMap />
-        <TrainingWorld />
-        <JamWorld />
-        <BonusGame audio={audio} onToggleMute={() => retroAudio.toggleMute()} />
-        <NextWorld />
-        <ApplicationInfo />
-        <Partners />
-        <FAQ />
-      </main>
+        <main id="main-content" className="flex-1">
+          <EventHero />
+          <WorldMap />
+          <TrainingWorld />
+          <JamWorld />
+          <GameSection audio={audio} onToggleMute={() => retroAudio.toggleMute()} />
+          <NextWorld />
+          <ApplicationInfo />
+          <Partners />
+          <FAQ />
+        </main>
 
-      <Footer
-        audio={audio}
-        onToggleMute={() => retroAudio.toggleMute()}
-        onReplayIntro={handleReplayIntro}
-      />
+        <Footer
+          audio={audio}
+          onToggleMute={() => retroAudio.toggleMute()}
+          onReplayIntro={handleReplayIntro}
+        />
+      </div>
     </div>
   );
 }

@@ -157,7 +157,7 @@ const TRACKS: Record<Exclude<TrackId, 'none'>, { tempoMs: number; steps: NoteSte
   },
 };
 
-class RetroAudioManager {
+export class RetroAudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private silentHtmlAudio: HTMLAudioElement | null = null;
@@ -183,33 +183,16 @@ class RetroAudioManager {
     this.loadPreferences();
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
-      // Automatic mobile gesture unlock on the very first touch, pointer, click, or key press anywhere
-      const gestureEvents: (keyof DocumentEventMap)[] = [
-        'touchstart',
-        'touchend',
-        'pointerdown',
-        'click',
-        'keydown',
-      ];
-      gestureEvents.forEach((evt) => {
-        document.addEventListener(evt, this.handleGlobalGesture, {
-          capture: true,
-          passive: true,
-        });
-      });
     }
   }
 
-  private handleGlobalGesture = (): void => {
-    if (this.muted) {
-      // Still prime context lazily so unmuting later is instantaneous
-      this.ensureContext();
-      return;
+  public destroy(): void {
+    this.stopLoopOnly();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     }
-    if (!this.unlocked || !this.ctx || this.ctx.state !== 'running') {
-      this.unlock();
-    }
-  };
+    this.listeners.clear();
+  }
 
   private loadPreferences(): void {
     try {

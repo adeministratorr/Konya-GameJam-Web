@@ -56,6 +56,7 @@ export class GameJamQuestEngine {
   private accumulator = 0;
   private lastRafTime = 0;
   private rafId: number | null = null;
+  private visible = true;
   private destroyed = false;
 
   private dialog: ActiveDialog | null = null;
@@ -101,19 +102,36 @@ export class GameJamQuestEngine {
 
     this.loadLevel('world_1_1', false);
     this.emitHud(true);
-    this.startLoop();
+    this.renderOnce();
+    this.syncLoopState();
   }
 
   public destroy(): void {
     this.destroyed = true;
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
+    this.stopLoop();
     this.input.detach();
     document.removeEventListener('visibilitychange', this.handleVisibility);
     window.removeEventListener('blur', this.handleWindowBlur);
     retroAudio.setGameAudioActive(false);
+  }
+
+  public isLoopRunning(): boolean {
+    return this.rafId !== null;
+  }
+
+  public getSnapshot(): HudSnapshot {
+    return this.buildHudSnapshot();
+  }
+
+  public setVisible(visible: boolean): void {
+    this.visible = visible;
+    if (!visible) {
+      this.pauseIfPlaying();
+    }
+    this.syncLoopState();
+    if (visible && this.rafId === null) {
+      this.renderOnce();
+    }
   }
 
   public setEngaged(engaged: boolean): void {
@@ -149,6 +167,7 @@ export class GameJamQuestEngine {
     retroAudio.setGameAudioActive(true, this.level.musicTrack);
     this.showBanner('WORLD 1-1: ? bloğuna vur, düşmanların üstüne zıpla ve hedefini seç!');
     this.emitHud(true);
+    this.syncLoopState();
   }
 
   public restartFullGame(): void {
@@ -162,6 +181,8 @@ export class GameJamQuestEngine {
       this.input.clearAll();
       retroAudio.setGameAudioActive(false);
       this.emitHud(true);
+      this.syncLoopState();
+      this.renderOnce();
     }
   }
 
@@ -172,6 +193,7 @@ export class GameJamQuestEngine {
       retroAudio.unlock();
       retroAudio.setGameAudioActive(true, this.level.musicTrack);
       this.emitHud(true);
+      this.syncLoopState();
     }
   }
 
@@ -181,6 +203,20 @@ export class GameJamQuestEngine {
     }
   }
 
+  public exitToTitle(): void {
+    this.dialog = null;
+    this.confetti = [];
+    this.statusBanner = null;
+    this.input.setDialogOpen(false);
+    this.input.setEngaged(false);
+    this.input.clearAll();
+    this.phase = 'TITLE';
+    retroAudio.setGameAudioActive(false);
+    this.emitHud(true);
+    this.syncLoopState();
+    this.renderOnce();
+  }
+
   public closeDialog(): void {
     if (this.phase === 'DIALOG') {
       this.dialog = null;
@@ -188,6 +224,7 @@ export class GameJamQuestEngine {
       this.phase = this.level.id === 'micro_game' ? 'MICRO_GAME' : 'PLAYING';
       this.input.clearAll();
       this.emitHud(true);
+      this.syncLoopState();
     }
   }
 
@@ -319,6 +356,11 @@ export class GameJamQuestEngine {
       this.closeDialog();
       return;
     }
+    if (this.phase === 'COMPLETE' || this.phase === 'GAME_OVER') {
+      this.exitToTitle();
+      this.onExitConsole();
+      return;
+    }
     this.pauseIfPlaying();
     this.input.setEngaged(false);
     this.onExitConsole();
@@ -327,6 +369,12 @@ export class GameJamQuestEngine {
   private handleVisibility = (): void => {
     if (document.hidden) {
       this.pauseIfPlaying();
+      this.stopLoop();
+    } else {
+      this.syncLoopState();
+      if (this.rafId === null) {
+        this.renderOnce();
+      }
     }
   };
 
@@ -380,6 +428,7 @@ export class GameJamQuestEngine {
     this.input.clearAll();
     retroAudio.playSfx('level_clear');
     this.emitHud(true);
+    this.syncLoopState();
   }
 
   private checkAndAwardDesignModule(): void {
@@ -447,10 +496,64 @@ export class GameJamQuestEngine {
     }));
   }
 
+  private shouldRunLoop(): boolean {
+    if (this.phase === 'PLAYING' || this.phase === 'MICRO_GAME' || this.phase === 'LEVEL_TRANSITION') {
+      return true;
+    }
+    if (this.phase === 'COMPLETE' && !this.prefersReducedMotion() && this.confetti.length > 0) {
+      return true;
+    }
+    return false;
+  }
+
+  private renderOnce(): void {
+    if (this.destroyed) return;
+    renderGameFrame(this.ctx, {
+      level: this.level,
+      player: this.player,
+      progress: this.progress,
+      cameraX: this.cameraX,
+      time: this.time,
+      exitUnlocked: this.isExitUnlocked(),
+      nearbyPrompt: this.nearbyPrompt,
+      confetti: this.confetti,
+      popups: this.popups,
+      reducedMotion: this.prefersReducedMotion(),
+    });
+  }
+
+  private syncLoopState(): void {
+    const tabHidden = typeof document !== 'undefined' && document.hidden;
+    if (!this.destroyed && this.visible && !tabHidden && this.shouldRunLoop()) {
+      this.startLoop();
+    } else {
+      this.stopLoop();
+    }
+  }
+
+  private stopLoop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.accumulator = 0;
+  }
+
   private startLoop(): void {
+    if (this.rafId !== null || this.destroyed) return;
+    this.accumulator = 0;
     this.lastRafTime = performance.now();
     const frame = (now: number) => {
-      if (this.destroyed) return;
+      if (this.destroyed) {
+        this.rafId = null;
+        return;
+      }
+      if (!this.visible || (typeof document !== 'undefined' && document.hidden) || !this.shouldRunLoop()) {
+        this.rafId = null;
+        this.renderOnce();
+        return;
+      }
+
       const rawDt = (now - this.lastRafTime) / 1000;
       this.lastRafTime = now;
       const clampedDt = Math.min(MAX_FRAME_DT, Math.max(0, rawDt));
@@ -459,22 +562,19 @@ export class GameJamQuestEngine {
       while (this.accumulator >= FIXED_DT) {
         this.fixedUpdate(FIXED_DT);
         this.accumulator -= FIXED_DT;
+        if (!this.shouldRunLoop()) {
+          this.accumulator = 0;
+          break;
+        }
       }
 
-      renderGameFrame(this.ctx, {
-        level: this.level,
-        player: this.player,
-        progress: this.progress,
-        cameraX: this.cameraX,
-        time: this.time,
-        exitUnlocked: this.isExitUnlocked(),
-        nearbyPrompt: this.nearbyPrompt,
-        confetti: this.confetti,
-        popups: this.popups,
-        reducedMotion: this.prefersReducedMotion(),
-      });
+      this.renderOnce();
 
-      this.rafId = requestAnimationFrame(frame);
+      if (!this.destroyed && this.visible && !(typeof document !== 'undefined' && document.hidden) && this.shouldRunLoop()) {
+        this.rafId = requestAnimationFrame(frame);
+      } else {
+        this.rafId = null;
+      }
     };
 
     this.rafId = requestAnimationFrame(frame);
@@ -633,6 +733,8 @@ export class GameJamQuestEngine {
       retroAudio.setGameAudioActive(false);
       retroAudio.playSfx('game_over');
       this.emitHud(true);
+      this.syncLoopState();
+      this.renderOnce();
       return;
     }
 
@@ -761,6 +863,8 @@ export class GameJamQuestEngine {
     this.phase = 'DIALOG';
     this.input.setDialogOpen(true);
     this.emitHud(true);
+    this.syncLoopState();
+    this.renderOnce();
   }
 
   private openTerminalDialog(termId: LevelDefinition['terminals'][number]['id']): void {
@@ -978,6 +1082,8 @@ export class GameJamQuestEngine {
       retroAudio.setGameAudioActive(false);
       retroAudio.playSfx('game_ready');
       this.emitHud(true);
+      this.syncLoopState();
+      this.renderOnce();
     }
   }
 

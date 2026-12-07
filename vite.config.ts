@@ -3,12 +3,24 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {
+  buildStaticFallbackHtml,
+  buildStructuredDataJsonLd,
+} from './src/seo/staticPrerender.ts';
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'inject-static-prerender-and-seo',
+        transformIndexHtml(html: string): string {
+          return html
+            .replace('<!-- STATIC_JSONLD_PLACEHOLDER -->', buildStructuredDataJsonLd())
+            .replace('<!-- STATIC_ROOT_FALLBACK -->', buildStaticFallbackHtml());
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -19,8 +31,9 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const rootDir = import.meta.dirname ?? path.resolve('.');
+          const distDir = path.resolve(rootDir, 'dist');
+          const srcAssets = path.resolve(rootDir, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -28,9 +41,12 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      assetsDir: 'build-assets',
+    },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname ?? path.resolve('.'), '.'),
       },
     },
     server: {

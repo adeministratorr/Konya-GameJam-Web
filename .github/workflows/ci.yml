@@ -1,0 +1,42 @@
+name: CI Verify
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Typecheck & static lint (tsc + oxlint)
+        run: npm run lint
+
+      - name: Run unit and integration tests (Vitest)
+        run: npm run test
+
+      - name: Production build (Vite + static fallback/JSON-LD)
+        run: npm run build
+
+      - name: Verify static SEO injection and sitemap output
+        run: |
+          test -f dist/sitemap.xml
+          test -f dist/robots.txt
+          ! grep -qE "STATIC_JSONLD_PLACEHOLDER|STATIC_ROOT_FALLBACK" dist/index.html

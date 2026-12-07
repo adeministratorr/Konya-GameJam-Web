@@ -41,28 +41,34 @@
 │   ├── assets/
 │   │   ├── aistudio/          # Kurumsal ve etkinlik görselleri (PNG)
 │   │   └── logos/             # Konya Game Jam resmî logosu
-│   └── robots.txt
+│   ├── robots.txt
+│   └── sitemap.xml            # Kanonik kök URL site haritası
 ├── src/
-│   ├── components/            # Sayfa bölümleri, HUD, açılış ekranı, SSS ve piksel sanat bileşenleri
+│   ├── components/            # Sayfa bölümleri, HUD, açılış ekranı, lazy oyun sarmalayıcı (GameSection), SSS
 │   ├── data/
-│   │   └── event.ts           # Tüm etkinlik verileri, tarihler, paydaşlar ve SSS kaynağı
+│   │   └── event.ts           # Tüm etkinlik verileri, tarihler, paydaşlar ve SSS tek kaynağı
 │   ├── game/                  # Canvas 2D oyun motoru, fizik, bölümler, ses ve durum yönetimi
+│   ├── seo/                   # Build-time statik HTML fallback ve Schema.org JSON-LD üreteci
 │   ├── styles/                # Tasarım token'ları, piksel stil kuralları ve responsive düzen
+│   ├── test/                  # Vitest / jsdom test kurulumu
 │   ├── App.tsx
 │   └── main.tsx
-├── firebase.json              # Firebase Hosting yapılandırması (dist/, SPA rewrite, cache header'ları)
+├── .github/workflows/ci.yml   # GitHub Actions doğrulama hattı (lint + test + build)
+├── .oxlintrc.json             # TypeScript 7 uyumlu statik analiz kuralları (oxlint)
+├── firebase.json              # Firebase Hosting yapılandırması (dist/, build-assets immutable, güvenlik başlıkları)
 ├── .firebaserc                # Varsayılan Firebase projesi (konyagamejam)
 ├── index.html
 ├── package.json
 ├── tsconfig.json
-└── vite.config.ts
+├── vite.config.ts
+└── vitest.config.ts
 ```
 
 ---
 
 ## Kurulum ve Çalıştırma
 
-Gereksinimler: **Node.js 20+** ve **npm**.
+Gereksinimler: **Node.js 20+** (`engines.node: ">=20.0.0"`) ve **npm** (depoda mevcut `bun.lock` korunmuştur).
 
 ```bash
 # Bağımlılıkları yükle
@@ -72,9 +78,21 @@ npm install
 npm run dev
 
 # TypeScript tip kontrolü
+npm run typecheck
+
+# Statik kod ve erişilebilirlik analizi (oxlint — TypeScript 7 ile uyumlu)
+npm run lint:static
+
+# Tip kontrolü + statik lint birlikte
 npm run lint
 
-# Üretim derlemesi (dist/)
+# Otomatik birim ve entegrasyon testleri (Vitest)
+npm run test
+
+# Tam doğrulama hattı (lint + test + build)
+npm run verify
+
+# Üretim derlemesi (dist/ — statik HTML fallback ve JSON-LD gömülü)
 npm run build
 
 # Üretim derlemesini yerel olarak önizle
@@ -85,17 +103,17 @@ npm run preview
 
 ## Firebase Hosting ile Yayınlama
 
-Proje [Firebase Hosting](https://firebase.google.com/docs/hosting) üzerinde `konyagamejam` projesi altında yayınlanacak şekilde yapılandırılmıştır (`firebase.json` ve `.firebaserc`).
+Proje [Firebase Hosting](https://firebase.google.com/docs/hosting) üzerinde `konyagamejam` projesi altında yayınlanacak şekilde yapılandırılmıştır (`firebase.json` ve `.firebaserc`). Canlı yayın öncesi mutlaka yerel önizleme veya Firebase Hosting preview channel üzerinden doğrulama yapılmalıdır.
 
 ```bash
 # Firebase CLI ile oturum aç (ilk kurulumda)
 firebase login
 
-# Derle ve canlıya al
+# Derle ve canlıya al (yalnızca onaylı sürümde)
 npm run deploy
 ```
 
-> `firebase.json`, `dist/` klasörünü yayınlar; SPA yönlendirmeleri için tüm yolları `/index.html` dosyasına yönlendirir, `/assets/**` altında uzun ömürlü önbellek başlıkları uygular ve `public/assets/aistudio/` altındaki kullanılmayan büyük kaynak dokümanları (`.pdf`, `.md`) yayın paketinin dışında bırakır.
+> `firebase.json`, `dist/` klasörünü yayınlar; hash'li üretim paketlerini `/build-assets/**` altında 1 yıllık `immutable` önbellekle, hash'siz statik logo/afiş dosyalarını ise `/assets/**` altında yeniden doğrulanabilir kısa önbellekle (`max-age=3600, must-revalidate`) sunar. `index.html`, `robots.txt` ve `sitemap.xml` için `no-cache` uygulanır; temel güvenlik başlıkları (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Content-Security-Policy-Report-Only`) tanımlıdır ve `public/assets/aistudio/` altındaki `.pdf` / `.md` belgeleri yayın paketinin dışında bırakılır.
 
 ---
 
@@ -122,11 +140,17 @@ Tüm etkinlik tarihleri, kontenjanlar, müracaat metni, kurumsal paydaşlar, log
 
 ---
 
-## Doğrulama ve Manuel Test Kontrol Listesi
+## Doğrulama ve Test Ayrımı
 
-Üretim derlemesi (`npm run build`) ve TypeScript kontrolü (`npm run lint`) derleme ortamında doğrulanmıştır. Etkileşimli tarayıcı testleri için aşağıdaki akışların kontrol edilmesi önerilir:
+### Otomatik Doğrulama (`npm run verify`)
+- **Tip & Statik Analiz (`npm run lint`)**: `tsc --noEmit` ve TypeScript 7 ile uyumlu `oxlint` (`typescript`, `react`, `jsx-a11y` kuralları; `typescript-eslint` TS 7.0 desteğine sahip olmadığı için `oxlint` seçilmiştir).
+- **Birim & Entegrasyon Testleri (`npm run test`)**: Vitest + Testing Library + jsdom ile İstanbul tarih/gece yarısı sınırı, `EVENT_DATA` değişmez kuralları, 4 mikro oyun kombinasyonu için deterministik fizik/bölüm geçilebilirliği, RAF yaşam döngüsü, ses/intro niyet ayrımı, klavye izolasyonu, modal `inert`/odak koruması ve build-time SEO/JSON-LD çıktısı doğrulanır.
+- **Üretim Derlemesi (`npm run build`)**: `BonusGame` bileşeninin lazy chunk olarak ayrılması ve `dist/index.html` içine statik HTML + JSON-LD gömülmesi doğrulanır.
 
-1. **Açılış Ekranı (`PRESS P TO START`)**: İlk açılışta CRT geçişi, `P` / `Enter` / dokunma ile tek seferlik başlangıç, `Sesi Kapat` ve `Doğrudan Siteye Geç` seçenekleri, URL hash ile doğrudan bölüm açılışında intro atlama, üst menü ve footer üzerinden `Açılışı Tekrar Oynat`.
+### Manuel Tarayıcı ve Gerçek Cihaz Kontrol Listesi
+Aşağıdaki görsel, çoklu dokunmatik ve tarayıcıya bağlı akışlar gerçek cihaz / tarayıcı üzerinde ayrıca doğrulanmalıdır:
+
+1. **Açılış Ekranı (`PRESS P TO START`)**: İlk açılışta CRT geçişi, `P` / `Enter` / dokunma ile tek seferlik başlangıç, `Sesli Başlat`, `Sessiz Başlat` ve `Doğrudan Siteye Geç` seçenekleri, URL hash ile doğrudan bölüm açılışında intro atlama, üst menü ve footer üzerinden `Açılışı Tekrar Oynat`.
 2. **Ses Yönetimi**: İlk kullanıcı etkileşiminden önce tam sessizlik; etkileşim sonrası düşük sesli 8-bit müzik + efektler; ses kapatma ve düzey ayarlarının `localStorage` kalıcılığı; oyun açıldığında site arka plan müziğinin oyun müziğine yol vermesi; sekme gizlendiğinde otomatik duraklama.
 3. **Gezinme ve Erişilebilirlik**: Tüm üst menü bağlantıları, mobil menü, klavye odak halkası (`Tab`), `Ana içeriğe geç` atlama bağlantısı, SSS akordeonları, `prefers-reduced-motion` altında CRT/animasyon/konfeti sadeleşmesi.
 4. **Mini Oyun (`GENÇTEK: GAME JAM QUEST`)**:

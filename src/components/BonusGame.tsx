@@ -6,9 +6,11 @@ import { VIEW_HEIGHT, VIEW_WIDTH } from '../game/levels';
 import { HudSnapshot } from '../game/questState';
 import { CartridgeIcon, PixelIcon } from './PixelArt';
 
-interface BonusGameProps {
+export interface BonusGameProps {
   audio: AudioSettings;
   onToggleMute: () => void;
+  autoStart?: boolean;
+  initialExpanded?: boolean;
 }
 
 const INITIAL_HUD: HudSnapshot = {
@@ -63,22 +65,34 @@ function isMobileTouchViewport(): boolean {
   );
 }
 
-export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
+export function BonusGame({
+  audio,
+  onToggleMute,
+  autoStart = false,
+  initialExpanded = false,
+}: BonusGameProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const consoleRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const joystickRef = useRef<HTMLDivElement | null>(null);
+  const dialogBoxRef = useRef<HTMLDivElement | null>(null);
+  const restartBoxRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GameJamQuestEngine | null>(null);
-  const expandedModeRef = useRef(false);
+  const expandedModeRef = useRef(initialExpanded);
+  const autoStartTriggeredRef = useRef(false);
+  const wasPlayingBeforeRestartRef = useRef(false);
   const joystickPointerIdRef = useRef<number | null>(null);
   const jumpPointerIdRef = useRef<number | null>(null);
   const lastStickDirRef = useRef<'left' | 'right' | null>(null);
+  const stickJumpActiveRef = useRef(false);
+  const buttonJumpActiveRef = useRef(false);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [consoleEngaged, setConsoleEngaged] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
-  const [expandedMode, setExpandedMode] = useState(false);
+  const [expandedMode, setExpandedMode] = useState(initialExpanded);
   const [joystickActive, setJoystickActive] = useState(false);
+  const [joystickJumpActive, setJoystickJumpActive] = useState(false);
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [activeTouches, setActiveTouches] = useState<Record<VirtualControl, boolean>>({
     left: false,
@@ -95,7 +109,10 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
     joystickPointerIdRef.current = null;
     jumpPointerIdRef.current = null;
     lastStickDirRef.current = null;
+    stickJumpActiveRef.current = false;
+    buttonJumpActiveRef.current = false;
     setJoystickActive(false);
+    setJoystickJumpActive(false);
     setJoystickKnob({ x: 0, y: 0 });
     setActiveTouches({ left: false, right: false, jump: false, interact: false });
     const engine = engineRef.current;
@@ -128,9 +145,11 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (expandedModeRef.current) return;
         const entry = entries[0];
-        if (entry && !entry.isIntersecting) {
+        if (!entry) return;
+        const visibleNow = expandedModeRef.current || entry.isIntersecting;
+        engine.setVisible(visibleNow);
+        if (!visibleNow) {
           engine.pauseIfPlaying();
           engine.setEngaged(false);
           setConsoleEngaged(false);
@@ -142,12 +161,30 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
       observer.observe(sectionRef.current);
     }
 
+    if (autoStart && !autoStartTriggeredRef.current) {
+      autoStartTriggeredRef.current = true;
+      const useExpanded = initialExpanded || isMobileTouchViewport();
+      if (useExpanded) {
+        setExpandedMode(true);
+        expandedModeRef.current = true;
+      }
+      setConsoleEngaged(true);
+      engine.setVisible(true);
+      engine.setEngaged(true);
+      engine.startNewGame();
+      const isCoarseTouch =
+        typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+      if (!isCoarseTouch) {
+        consoleRef.current?.focus();
+      }
+    }
+
     return () => {
       observer.disconnect();
       engine.destroy();
       engineRef.current = null;
     };
-  }, []);
+  }, [autoStart, initialExpanded]);
 
   useEffect(() => {
     if (hud.phase !== 'PLAYING' && hud.phase !== 'MICRO_GAME') {
@@ -179,26 +216,86 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
     };
   }, [expandedMode]);
 
-  useEffect(() => {
-    if (!consoleEngaged) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'KeyR' && !e.repeat && hud.phase !== 'TITLE') {
-        e.preventDefault();
-        engineRef.current?.pauseIfPlaying();
-        setConfirmRestart(true);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [consoleEngaged, hud.phase]);
-
-  const focusConsoleDesktopOnly = () => {
+  const focusConsoleDesktopOnly = useCallback(() => {
     const isCoarseTouch =
       typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
     if (!isCoarseTouch) {
       consoleRef.current?.focus();
     }
-  };
+  }, []);
+
+  const openRestartConfirm = useCallback(() => {
+    const currentPhase = engineRef.current?.getSnapshot().phase;
+    wasPlayingBeforeRestartRef.current =
+      currentPhase === 'PLAYING' || currentPhase === 'MICRO_GAME';
+    engineRef.current?.pauseIfPlaying();
+    setConfirmRestart(true);
+  }, []);
+
+  const cancelRestartConfirm = useCallback(() => {
+    setConfirmRestart(false);
+    if (wasPlayingBeforeRestartRef.current) {
+      engineRef.current?.resume();
+    }
+    wasPlayingBeforeRestartRef.current = false;
+    focusConsoleDesktopOnly();
+  }, [focusConsoleDesktopOnly]);
+
+  useEffect(() => {
+    if (!consoleEngaged) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'KeyR' && !e.repeat && hud.phase !== 'TITLE' && hud.phase !== 'DIALOG') {
+        e.preventDefault();
+        openRestartConfirm();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [consoleEngaged, hud.phase, openRestartConfirm]);
+
+  // Modal focus trap & Escape handling for both NPC/Terminal dialog and Restart confirmation (TECH-05)
+  useEffect(() => {
+    const activeContainer = confirmRestart
+      ? restartBoxRef.current
+      : hud.phase === 'DIALOG'
+        ? dialogBoxRef.current
+        : null;
+    if (!activeContainer) return;
+
+    const focusables = Array.from(
+      activeContainer.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    focusables[0]?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && confirmRestart) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        cancelRestartConfirm();
+        return;
+      }
+      if (e.key === 'Tab' && focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const current = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!current || current === first || !activeContainer.contains(current)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!current || current === last || !activeContainer.contains(current)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [confirmRestart, hud.phase, hud.dialog, cancelRestartConfirm]);
 
   const engageAndStart = (forceFullscreen = false) => {
     retroAudio.unlock();
@@ -230,13 +327,42 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
 
   const handleExitConsole = () => {
     releaseAllTouches();
-    engineRef.current?.pauseIfPlaying();
-    engineRef.current?.setEngaged(false);
+    const engine = engineRef.current;
+    const currentPhase = engine?.getSnapshot().phase;
+    if (
+      currentPhase === 'COMPLETE' ||
+      currentPhase === 'GAME_OVER' ||
+      currentPhase === 'DIALOG'
+    ) {
+      engine?.exitToTitle();
+    } else {
+      engine?.pauseIfPlaying();
+      engine?.setEngaged(false);
+    }
     setConsoleEngaged(false);
     setConfirmRestart(false);
     setExpandedMode(false);
     expandedModeRef.current = false;
+    document.body.style.overflow = '';
+    document.body.style.overscrollBehavior = '';
     consoleRef.current?.blur();
+  };
+
+  const handleExitToSection = (sectionId: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    handleExitConsole();
+    window.history.replaceState(null, '', `#${sectionId}`);
+    const scrollToTarget = () => {
+      const target = document.getElementById(sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(scrollToTarget);
+    } else {
+      scrollToTarget();
+    }
   };
 
   const updateTouchControl = (control: VirtualControl, active: boolean) => {
@@ -260,7 +386,11 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
     return true;
   };
 
-  // Zero-latency circular arcade thumbstick tracked by pointerId
+  const syncJumpControl = () => {
+    updateTouchControl('jump', stickJumpActiveRef.current || buttonJumpActiveRef.current);
+  };
+
+  // Zero-latency upper-arc arcade thumbstick tracked by pointerId (downward disabled, upward triggers jump)
   const applyJoystickFromPoint = (clientX: number, clientY: number) => {
     const el = joystickRef.current;
     if (!el) return;
@@ -270,23 +400,28 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
     const rawDx = clientX - cx;
     const rawDy = clientY - cy;
 
-    // Smooth circular boundary clamping inside the recessed socket
+    // Disable downward travel completely: knob only moves left, right, and upward (y <= 0)
+    const clampedDy = Math.min(0, rawDy);
     const maxRadius = Math.max(24, rect.width * 0.27);
-    const dist = Math.hypot(rawDx, rawDy);
+    const dist = Math.hypot(rawDx, clampedDy);
     const scale = dist > maxRadius ? maxRadius / dist : 1;
     setJoystickKnob({
       x: rawDx * scale,
-      y: rawDy * scale * 0.65,
+      y: clampedDy * scale,
     });
 
-    // Crisp horizontal activation threshold (keeps center resting spot steady)
+    // Crisp horizontal & upward jump activation thresholds
     const deadzone = Math.max(9, rect.width * 0.085);
+    const jumpThreshold = Math.max(14, rect.width * 0.14);
+
     let nextDir: 'left' | 'right' | null = null;
     if (rawDx < -deadzone) {
       nextDir = 'left';
     } else if (rawDx > deadzone) {
       nextDir = 'right';
     }
+
+    const nextStickJump = clampedDy < -jumpThreshold;
 
     if (lastStickDirRef.current !== nextDir) {
       lastStickDirRef.current = nextDir;
@@ -295,8 +430,17 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
       }
     }
 
+    if (stickJumpActiveRef.current !== nextStickJump) {
+      stickJumpActiveRef.current = nextStickJump;
+      setJoystickJumpActive(nextStickJump);
+      if (nextStickJump) {
+        triggerHaptic(10);
+      }
+    }
+
     updateTouchControl('left', nextDir === 'left');
     updateTouchControl('right', nextDir === 'right');
+    syncJumpControl();
   };
 
   const releaseJoystick = (pointerId?: number) => {
@@ -309,10 +453,13 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
     }
     joystickPointerIdRef.current = null;
     lastStickDirRef.current = null;
+    stickJumpActiveRef.current = false;
     setJoystickActive(false);
+    setJoystickJumpActive(false);
     setJoystickKnob({ x: 0, y: 0 });
     updateTouchControl('left', false);
     updateTouchControl('right', false);
+    syncJumpControl();
   };
 
   const handleJoystickPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -354,7 +501,8 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
         setActiveTouches((prev) => ({ ...prev, interact: true }));
         engineRef.current?.triggerInteract();
       } else {
-        updateTouchControl(control, true);
+        buttonJumpActiveRef.current = true;
+        syncJumpControl();
       }
     },
     onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -364,7 +512,8 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
       } else {
         if (jumpPointerIdRef.current !== null && e.pointerId !== jumpPointerIdRef.current) return;
         jumpPointerIdRef.current = null;
-        updateTouchControl(control, false);
+        buttonJumpActiveRef.current = false;
+        syncJumpControl();
       }
     },
     onPointerCancel: () => {
@@ -372,7 +521,8 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
         setActiveTouches((prev) => ({ ...prev, interact: false }));
       } else {
         jumpPointerIdRef.current = null;
-        updateTouchControl(control, false);
+        buttonJumpActiveRef.current = false;
+        syncJumpControl();
       }
     },
     onLostPointerCapture: () => {
@@ -380,7 +530,8 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
         setActiveTouches((prev) => ({ ...prev, interact: false }));
       } else {
         jumpPointerIdRef.current = null;
-        updateTouchControl(control, false);
+        buttonJumpActiveRef.current = false;
+        syncJumpControl();
       }
     },
   });
@@ -571,10 +722,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
               {hud.phase !== 'TITLE' && (
                 <button
                   type="button"
-                  onClick={() => {
-                    engineRef.current?.pauseIfPlaying();
-                    setConfirmRestart(true);
-                  }}
+                  onClick={openRestartConfirm}
                   className="hidden sm:inline-flex items-center px-2.5 py-1.5 min-h-[40px] border-2 border-[#B94C20] bg-[#141426] text-[#FFF1C1] hover:bg-[#B94C20] font-pixel text-xs cursor-pointer whitespace-nowrap"
                 >
                   Sıfırla
@@ -767,7 +915,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setConfirmRestart(true)}
+                      onClick={openRestartConfirm}
                       className="pixel-btn pixel-btn-brick text-xs sm:text-sm"
                     >
                       Sıfırla
@@ -800,7 +948,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                     </button>
                     <a
                       href="#muracaat"
-                      onClick={handleExitConsole}
+                      onClick={handleExitToSection('muracaat')}
                       className="pixel-btn pixel-btn-cream text-xs sm:text-sm"
                     >
                       MÜRACAAT BİLGİLERİ
@@ -856,6 +1004,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
           {hud.phase === 'DIALOG' && hud.dialog && (
             <div className="fixed inset-0 z-[110] bg-[#141426]/82 flex items-center justify-center p-4 overflow-y-auto">
               <div
+                ref={dialogBoxRef}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="game-dialog-title"
@@ -946,6 +1095,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
           {confirmRestart && (
             <div className="fixed inset-0 z-[110] bg-[#141426]/82 flex items-center justify-center p-4">
               <div
+                ref={restartBoxRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Yeniden başlatma onayı"
@@ -962,6 +1112,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                     type="button"
                     onClick={() => {
                       setConfirmRestart(false);
+                      wasPlayingBeforeRestartRef.current = false;
                       engageAndStart(expandedMode);
                     }}
                     className="pixel-btn pixel-btn-brick text-xs"
@@ -970,10 +1121,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setConfirmRestart(false);
-                      engineRef.current?.resume();
-                    }}
+                    onClick={cancelRestartConfirm}
                     className="pixel-btn pixel-btn-cream text-xs"
                   >
                     Vazgeç
@@ -986,7 +1134,20 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
           {/* GAME READY Results Modal */}
           {hud.phase === 'COMPLETE' && (
             <div className="fixed inset-0 z-[110] bg-[#141426]/88 flex items-center justify-center p-4 overflow-y-auto">
-              <div className="w-full max-w-xl pixel-box-gold bg-[#141426] p-4 sm:p-6 text-center max-h-[92dvh] overflow-y-auto">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Oyun tamamlandı sonuç ekranı"
+                className="relative w-full max-w-xl pixel-box-gold bg-[#141426] p-4 sm:p-6 text-center max-h-[92dvh] overflow-y-auto"
+              >
+                <button
+                  type="button"
+                  onClick={handleExitConsole}
+                  aria-label="Sonuç ekranını kapat"
+                  className="absolute top-3 right-3 px-2.5 py-1 min-h-[36px] border-2 border-[#FFF1C1]/70 bg-[#1E1E38] font-pixel text-xs text-white hover:border-[#FFD34E] cursor-pointer"
+                >
+                  ✕ Kapat
+                </button>
                 <div className="flex justify-center mb-2">
                   <CartridgeIcon stage={3} className="w-12 h-12" />
                 </div>
@@ -1036,14 +1197,14 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                   </button>
                   <a
                     href="#training"
-                    onClick={handleExitConsole}
+                    onClick={handleExitToSection('training')}
                     className="pixel-btn pixel-btn-cream text-xs sm:text-sm w-full sm:w-auto"
                   >
                     ETKİNLİĞİ KEŞFET
                   </a>
                   <a
                     href="#muracaat"
-                    onClick={handleExitConsole}
+                    onClick={handleExitToSection('muracaat')}
                     className="pixel-btn pixel-btn-green text-xs sm:text-sm w-full sm:w-auto"
                   >
                     MÜRACAAT BİLGİLERİ
@@ -1060,7 +1221,8 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
               <div
                 ref={joystickRef}
                 role="slider"
-                aria-label="Sanal joystick — sola veya sağa kaydır"
+                tabIndex={0}
+                aria-label="Sanal joystick — sola, sağa veya zıplamak için yukarı kaydır"
                 aria-valuemin={-1}
                 aria-valuemax={1}
                 aria-valuenow={activeTouches.left ? -1 : activeTouches.right ? 1 : 0}
@@ -1071,12 +1233,18 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                 onPointerCancel={(e) => releaseJoystick(e.pointerId)}
                 onLostPointerCapture={(e) => releaseJoystick(e.pointerId)}
                 className={`touch-pad-zone relative w-[120px] h-[120px] sm:w-[112px] sm:h-[112px] rounded-full bg-[#090914] border-[3px] flex items-center justify-center cursor-grab active:cursor-grabbing shadow-[inset_0_6px_14px_rgba(0,0,0,0.85),0_3px_0_#05050C] ${
-                  activeTouches.left || activeTouches.right
+                  activeTouches.left || activeTouches.right || joystickJumpActive
                     ? 'border-[#FFD34E]'
                     : 'border-[#3E4E88]'
                 }`}
               >
-                {/* Directional Perimeter Rim Glow (Left / Right) */}
+                {/* Directional Perimeter Rim Glow (Up / Left / Right — downward disabled) */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 inset-x-4 h-2 rounded-b-full transition-opacity duration-75 ${
+                    joystickJumpActive ? 'bg-[#FFD34E] opacity-100' : 'bg-[#6488FF] opacity-20'
+                  }`}
+                />
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none absolute left-0 inset-y-4 w-2 rounded-r-full transition-opacity duration-75 ${
@@ -1090,7 +1258,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                   }`}
                 />
 
-                {/* Recessed Inner Socket Ring + Subtle Crosshair */}
+                {/* Recessed Inner Socket Ring + Upper T-Track Guide (Left / Right / Up only) */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute w-[76px] h-[76px] sm:w-[70px] sm:h-[70px] rounded-full border border-[#FFF1C1]/12 bg-[#111124]/70"
@@ -1099,8 +1267,20 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-4 h-[2px] bg-[#FFF1C1]/10"
                 />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-4 bottom-1/2 w-[2px] bg-[#FFF1C1]/12"
+                />
 
-                {/* Outer Bezel Direction Arrows (never covered awkwardly by center rest) */}
+                {/* Outer Bezel Direction Arrows (Up = Jump, Left, Right; no Down arrow) */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-1.5 text-[10px] font-bold leading-none ${
+                    joystickJumpActive ? 'text-[#FFD34E]' : 'text-[#FFF1C1]/45'
+                  }`}
+                >
+                  ▲
+                </span>
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none absolute left-2.5 text-[11px] font-bold leading-none ${
@@ -1120,6 +1300,9 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
 
                 {/* Tactile Concave Thumbstick Cap — 0ms latency while dragging, smooth spring on release */}
                 <div
+                  data-testid="joystick-knob"
+                  data-knob-x={Math.round(joystickKnob.x)}
+                  data-knob-y={Math.round(joystickKnob.y)}
                   aria-hidden="true"
                   style={{
                     transform: `translate3d(${joystickKnob.x}px, ${joystickKnob.y}px, 0)`,
@@ -1128,7 +1311,7 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                       : 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                   className={`pointer-events-none relative w-[52px] h-[52px] sm:w-[48px] sm:h-[48px] rounded-full border-[3px] flex items-center justify-center shadow-[0_5px_0_#05050C,0_8px_14px_rgba(0,0,0,0.6)] ${
-                    activeTouches.left || activeTouches.right
+                    activeTouches.left || activeTouches.right || joystickJumpActive
                       ? 'bg-[#2B4394] border-[#FFD34E]'
                       : 'bg-[#232645] border-[#89A7FF]'
                   }`}
@@ -1136,14 +1319,14 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
                   {/* Concave Inner Grip Ring */}
                   <span
                     className={`w-7 h-7 rounded-full border-2 flex items-center justify-center shadow-[inset_0_2px_4px_rgba(0,0,0,0.65)] ${
-                      activeTouches.left || activeTouches.right
+                      activeTouches.left || activeTouches.right || joystickJumpActive
                         ? 'bg-[#1B2B66] border-[#FFD34E]/80'
                         : 'bg-[#171932] border-[#FFF1C1]/25'
                     }`}
                   >
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        activeTouches.left || activeTouches.right
+                        activeTouches.left || activeTouches.right || joystickJumpActive
                           ? 'bg-[#FFD34E]'
                           : 'bg-[#89A7FF]/60'
                       }`}
@@ -1153,7 +1336,17 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
               </div>
 
               <span className="game-deck-caption font-hud text-[8px] tracking-wider tabular-nums text-[#89A7FF]">
-                {activeTouches.left ? '◀ SOL' : activeTouches.right ? 'SAĞ ▶' : 'YÖN ÇUBUĞU'}
+                {activeTouches.left && joystickJumpActive
+                  ? '◀ ▲ SOL + ZIPLA'
+                  : activeTouches.right && joystickJumpActive
+                    ? 'SAĞ + ZIPLA ▲ ▶'
+                    : joystickJumpActive
+                      ? '▲ ZIPLA'
+                      : activeTouches.left
+                        ? '◀ SOL'
+                        : activeTouches.right
+                          ? 'SAĞ ▶'
+                          : 'SOL · SAĞ · ▲ ZIPLA'}
               </span>
             </div>
 
@@ -1225,3 +1418,5 @@ export function BonusGame({ audio, onToggleMute }: BonusGameProps) {
     </section>
   );
 }
+
+export default BonusGame;

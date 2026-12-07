@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { EVENT_DATA, getTurkeyCampDayCounter } from '../data/event';
+import React, { useEffect, useRef, useState } from 'react';
+import { EVENT_DATA, getTurkeyCampDayCounter, TurkeyCalendarCountdown } from '../data/event';
 import { retroAudio } from '../game/audio';
 import {
   DeveloperSprite,
@@ -11,10 +11,10 @@ import {
 import { PixelPipeSprout, RoamingParade } from './RoamingSprites';
 
 const BLOCK_TIPS = [
-  'Çevrim içi eğitimler tüm GençTEK öğrencilerine açık ve kontenjan sınırsızdır.',
-  'Konya Game Jam kampı 18–20 Aralık 2026 tarihlerinde 48 saat sürer.',
-  'Kamp yeri: Mehmet Tuza Pakpen MTAL Pansiyonu · Kontenjan: 28 erkek öğrenci.',
-  'Müracaatlar öğrencilerin kendi okullarındaki GençTEK danışman öğretmenlerine yapılır.',
+  `${EVENT_DATA.training.title}: ${EVENT_DATA.training.eligibility} · ${EVENT_DATA.training.quotaLabel}.`,
+  `${EVENT_DATA.camp.title}: ${EVENT_DATA.camp.dateRangeText} (${EVENT_DATA.camp.daysOfWeek}) · ${EVENT_DATA.camp.durationText}.`,
+  `Kamp yeri: ${EVENT_DATA.camp.venueShort} · Kontenjan: ${EVENT_DATA.camp.quotaText}.`,
+  EVENT_DATA.application.officialStatement,
 ];
 
 export function EventHero() {
@@ -23,6 +23,9 @@ export function EventHero() {
   const [blockImpact, setBlockImpact] = useState(false);
   const [popId, setPopId] = useState(0);
   const [popKind, setPopKind] = useState<'coin' | 'mushroom'>('coin');
+  const [dayCounter, setDayCounter] = useState<TurkeyCalendarCountdown>(() =>
+    getTurkeyCampDayCounter()
+  );
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
@@ -31,7 +34,35 @@ export function EventHero() {
     };
   }, []);
 
-  const dayCounter = useMemo(() => getTurkeyCampDayCounter(), []);
+  // Refresh Europe/Istanbul calendar counter on day rollover, tab return, or window focus (TECH-06)
+  useEffect(() => {
+    const refreshCounter = () => {
+      const next = getTurkeyCampDayCounter();
+      setDayCounter((prev) =>
+        prev.status === next.status &&
+        prev.daysRemaining === next.daysRemaining &&
+        prev.label === next.label
+          ? prev
+          : next
+      );
+    };
+
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        refreshCounter();
+      }
+    };
+
+    const intervalId = window.setInterval(refreshCounter, 60_000);
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', refreshCounter);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', refreshCounter);
+    };
+  }, []);
 
   const handleQuestionHit = () => {
     if (jumping) return;
@@ -108,7 +139,8 @@ export function EventHero() {
                 </p>
                 <h1
                   id="hero-heading"
-                  className="mt-3 font-pixel text-3xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] text-white drop-shadow-[4px_4px_0_#141426] [text-wrap:balance]"
+                  tabIndex={-1}
+                  className="mt-3 font-pixel text-3xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] text-white drop-shadow-[4px_4px_0_#141426] [text-wrap:balance] outline-none"
                 >
                   {EVENT_DATA.shortTitle}
                   <span className="block text-[#FFD34E] text-xl sm:text-3xl lg:text-4xl mt-1.5">
@@ -123,9 +155,9 @@ export function EventHero() {
               {EVENT_DATA.promoSummary}
             </p>
 
-            {/* First-screen visible advisor application statement */}
+            {/* First-screen visible advisor application statement (single source EVENT_DATA) */}
             <p className="mt-4 bg-[#141426] text-[#FFF1C1] px-4 py-3 border-4 border-[#FFD34E] font-body text-xs sm:text-sm font-semibold">
-              Müracaatlar okul GençTEK danışman öğretmenlerine yapılacaktır.
+              {EVENT_DATA.application.officialStatement}
             </p>
 
             {/* Action Buttons */}

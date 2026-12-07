@@ -112,10 +112,17 @@ export class GameInputController {
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     if (!this.engaged) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-    // Never hijack typing inside text inputs if any ever exist
+    // Never hijack typing inside editable elements or native form controls
     const target = e.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
       return;
     }
 
@@ -129,6 +136,15 @@ export class GameInputController {
 
     // While a modal dialog is open, allow Space/Tab/Enter/Arrows to interact normally with dialog buttons
     if (this.dialogOpen) return;
+
+    // Allow Space/Enter to activate focused buttons or links normally without hijacking
+    if (
+      (code === 'Space' || code === 'Enter') &&
+      target &&
+      (target.tagName === 'BUTTON' || target.tagName === 'A')
+    ) {
+      return;
+    }
 
     if (code === 'KeyP') {
       e.preventDefault();

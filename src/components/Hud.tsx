@@ -48,6 +48,18 @@ export function Hud({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  React.useEffect(() => {
+    if (!mobileMenuOpen && !settingsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen, settingsOpen]);
+
   return (
     <header className="sticky top-0 z-50 w-full bg-[#141426] text-[#FFF1C1] border-b-4 border-[#090914]">
       {/* Row 1: Compact Single-Row Mobile & Desktop Header */}
@@ -110,8 +122,7 @@ export function Hud({
             </button>
 
             {settingsOpen && (
-              <div
-                role="region"
+              <section
                 aria-label="Ses ve görünüm ayarları"
                 className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] pixel-box-light bg-[#141426] p-4 text-left z-50"
               >
@@ -184,7 +195,7 @@ export function Hud({
                     Açılışı Tekrar Oynat
                   </button>
                 </div>
-              </div>
+              </section>
             )}
           </div>
 
@@ -212,6 +223,7 @@ export function Hud({
                 <React.Fragment key={step.id}>
                   <a
                     href={step.href}
+                    aria-current={isActive ? 'location' : undefined}
                     className={`px-2 py-0.5 no-underline whitespace-nowrap transition-colors ${
                       isActive
                         ? 'bg-[#FFD34E] text-[#141426]'
@@ -250,6 +262,7 @@ export function Hud({
                 <a
                   key={step.id}
                   href={step.href}
+                  aria-current={step.id === activeStage ? 'location' : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`px-2 py-1 no-underline ${
                     step.id === activeStage
