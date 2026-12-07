@@ -177,6 +177,7 @@ export class RetroAudioManager {
   private stepIndex = 0;
   private timerId: number | null = null;
   private tabHidden = false;
+  private introSuspended = false;
   private listeners = new Set<Listener>();
 
   constructor() {
@@ -298,7 +299,7 @@ export class RetroAudioManager {
 
       // Master bus with gentle compressor for crisp, distortion-free mobile speaker output
       const master = this.ctx.createGain();
-      master.gain.setValueAtTime(1.0, this.ctx.currentTime);
+      master.gain.setValueAtTime(this.muted || this.tabHidden ? 0 : 1.0, this.ctx.currentTime);
       try {
         const compressor = this.ctx.createDynamicsCompressor();
         compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
@@ -315,12 +316,25 @@ export class RetroAudioManager {
 
       this.ctx.onstatechange = () => {
         if (this.ctx && this.ctx.state === 'running' && this.unlocked && !this.muted) {
+          this.syncMasterGain();
           this.syncMusicLoop();
           this.notify();
         }
       };
     }
     return this.ctx;
+  }
+
+  private syncMasterGain(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const target = this.muted || this.tabHidden ? 0 : 1.0;
+    try {
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setValueAtTime(target, now);
+    } catch {
+      this.masterGain.gain.value = target;
+    }
   }
 
   private getOutputNode(): AudioNode | null {
@@ -351,18 +365,24 @@ export class RetroAudioManager {
       void ctx
         .resume()
         .then(() => {
-          this.unlocked = true;
-          this.syncMusicLoop();
-          this.notify();
+          if (ctx.state === 'running') {
+            this.unlocked = true;
+            this.syncMasterGain();
+            this.syncMusicLoop();
+            this.notify();
+          }
         })
         .catch(() => undefined);
+      return;
     }
 
     if (!this.unlocked) {
       this.unlocked = true;
+      this.syncMasterGain();
       this.syncMusicLoop();
       this.notify();
-    } else if (ctx.state === 'running') {
+    } else {
+      this.syncMasterGain();
       this.syncMusicLoop();
     }
   }
@@ -370,6 +390,7 @@ export class RetroAudioManager {
   public setMuted(muted: boolean): void {
     this.muted = muted;
     this.savePreferences();
+    this.syncMasterGain();
     if (muted) {
       this.stopLoopOnly();
     } else {
@@ -377,6 +398,17 @@ export class RetroAudioManager {
       this.syncMusicLoop();
     }
     this.notify();
+  }
+
+  public setIntroSuspended(suspended: boolean): void {
+    if (this.introSuspended === suspended) return;
+    this.introSuspended = suspended;
+    if (suspended) {
+      this.stopLoopOnly();
+      this.notify();
+    } else {
+      this.syncMusicLoop();
+    }
   }
 
   public toggleMute(): void {
@@ -426,7 +458,13 @@ export class RetroAudioManager {
   }
 
   private getEffectiveTrack(): TrackId {
-    if (!this.unlocked || this.muted || this.tabHidden || this.musicVolume <= 0.005) {
+    if (
+      !this.unlocked ||
+      this.muted ||
+      this.tabHidden ||
+      this.introSuspended ||
+      this.musicVolume <= 0.005
+    ) {
       return 'none';
     }
     return this.gameHasPriority ? this.gameDesiredTrack : this.siteDesiredTrack;
@@ -490,6 +528,7 @@ export class RetroAudioManager {
 
   private handleVisibilityChange = (): void => {
     this.tabHidden = document.hidden;
+    this.syncMasterGain();
     if (this.tabHidden) {
       this.stopLoopOnly();
       if (this.ctx && this.ctx.state === 'running') {
@@ -499,7 +538,10 @@ export class RetroAudioManager {
       if (this.unlocked && !this.muted && this.ctx && this.ctx.state !== 'running') {
         void this.ctx
           .resume()
-          .then(() => this.syncMusicLoop())
+          .then(() => {
+            this.syncMasterGain();
+            this.syncMusicLoop();
+          })
           .catch(() => undefined);
       }
       this.syncMusicLoop();

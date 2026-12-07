@@ -212,7 +212,7 @@ body {
   pointer-events: none;
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 35;
   background: repeating-linear-gradient(
     to bottom,
     rgba(20, 20, 38, 0) 0px,

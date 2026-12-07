@@ -52,6 +52,10 @@ export default function App() {
     return retroAudio.subscribe((next) => setAudio(next));
   }, []);
 
+  useEffect(() => {
+    retroAudio.setIntroSuspended(showIntro);
+  }, [showIntro]);
+
   // Track active scroll section for HUD world progression & cartridge evolution
   useEffect(() => {
     const sectionMap: { id: string; stage: ScrollWorldStage; cart: 0 | 1 | 2 | 3 }[] = [
@@ -132,10 +136,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#141426] text-[#141426]">
-      <a href="#main-content" className="skip-link">
-        Ana içeriğe geç
-      </a>
-
       {/* Subtle toggleable CRT scanlines overlay (disabled automatically under prefers-reduced-motion) */}
       {crtEnabled && <div className="crt-overlay" aria-hidden="true" />}
 
@@ -152,6 +152,10 @@ export default function App() {
         aria-hidden={showIntro || undefined}
         {...(showIntro ? { inert: true } : {})}
       >
+        <a href="#main-content" className="skip-link">
+          Ana içeriğe geç
+        </a>
+
         <Hud
           activeStage={activeStage}
           cartridgeStage={cartridgeStage}

@@ -43,4 +43,38 @@ describe('Static HTML prerender & Schema.org JSON-LD (TECH-07 / T13)', () => {
     expect(html).not.toContain('<input');
     expect(html).not.toContain('PRESS P TO START');
   });
+
+  it('R-06: serves real 404.html without soft-404 catch-all rewrite, keeps Report-Only CSP, and aligns Node engine', async () => {
+    const fs = await import('fs');
+    const path = await import('path');
+    const root = process.cwd();
+
+    const notFoundHtml = fs.readFileSync(path.join(root, 'public/404.html'), 'utf-8');
+    expect(notFoundHtml).toContain('noindex');
+    expect(notFoundHtml).toContain('href="/"');
+    expect(notFoundHtml).not.toContain('<form');
+
+    const firebaseConfig = JSON.parse(
+      fs.readFileSync(path.join(root, 'firebase.json'), 'utf-8')
+    ) as {
+      hosting: {
+        rewrites?: Array<{ source: string; destination: string }>;
+        headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+      };
+    };
+    const hasCatchAllRewrite = (firebaseConfig.hosting.rewrites ?? []).some(
+      (r) => r.source === '**' && r.destination === '/index.html'
+    );
+    expect(hasCatchAllRewrite).toBe(false);
+
+    const hasReportOnlyCsp = (firebaseConfig.hosting.headers ?? []).some((h) =>
+      h.headers.some((hdr) => hdr.key === 'Content-Security-Policy-Report-Only')
+    );
+    expect(hasReportOnlyCsp).toBe(true);
+
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8')) as {
+      engines?: { node?: string };
+    };
+    expect(pkg.engines?.node).toBe('>=22.22.2');
+  });
 });

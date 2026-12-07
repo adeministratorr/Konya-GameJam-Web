@@ -46,7 +46,13 @@ export interface NpcEntity {
 }
 
 export interface TerminalEntity {
-  id: 'goal_terminal' | 'theme_terminal' | 'bridge_terminal' | 'gate_terminal' | 'console_terminal';
+  id:
+    | 'goal_terminal'
+    | 'theme_terminal'
+    | 'route_terminal'
+    | 'bridge_terminal'
+    | 'gate_terminal'
+    | 'console_terminal';
   label: string;
   x: number;
   y: number;
@@ -199,7 +205,7 @@ export function createWorld1_1(): LevelDefinition {
   };
 }
 
-export function createWorld1_2(): LevelDefinition {
+export function createWorld1_2(routesV2 = false): LevelDefinition {
   const cols = 54;
   const rows = 14;
   const grid = makeEmptyGrid(cols, rows);
@@ -266,14 +272,29 @@ export function createWorld1_2(): LevelDefinition {
         speech: 'Hareket fiziği, çarpışma ve görev durumlarını çalışan koda dönüştürüyorum.',
       },
     ],
-    terminals: [
-      {
-        id: 'theme_terminal',
-        label: 'TEMA TERMİNALİ',
-        x: 43 * TILE_SIZE,
-        y: 10 * TILE_SIZE,
-      },
-    ],
+    terminals: routesV2
+      ? [
+          {
+            id: 'route_terminal',
+            label: 'ROTA TERMİNALİ',
+            x: 41 * TILE_SIZE,
+            y: 10 * TILE_SIZE,
+          },
+          {
+            id: 'theme_terminal',
+            label: 'TEMA TERMİNALİ',
+            x: 45 * TILE_SIZE,
+            y: 10 * TILE_SIZE,
+          },
+        ]
+      : [
+          {
+            id: 'theme_terminal',
+            label: 'TEMA TERMİNALİ',
+            x: 43 * TILE_SIZE,
+            y: 10 * TILE_SIZE,
+          },
+        ],
     bugs: [
       {
         id: '1_2_bug_1',

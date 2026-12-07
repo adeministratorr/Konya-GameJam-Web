@@ -35,8 +35,9 @@ jobs:
       - name: Production build (Vite + static fallback/JSON-LD)
         run: npm run build
 
-      - name: Verify static SEO injection and sitemap output
+      - name: Verify static SEO injection, 404, and sitemap output
         run: |
+          test -f dist/404.html
           test -f dist/sitemap.xml
           test -f dist/robots.txt
           ! grep -qE "STATIC_JSONLD_PLACEHOLDER|STATIC_ROOT_FALLBACK" dist/index.html

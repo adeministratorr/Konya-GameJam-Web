@@ -101,6 +101,7 @@ export function renderGameFrame(ctx: CanvasRenderingContext2D, state: RenderCont
     const done =
       (term.id === 'goal_terminal' && progress.selectedGoal !== null) ||
       (term.id === 'theme_terminal' && progress.selectedTheme !== null) ||
+      (term.id === 'route_terminal' && progress.selectedRoute !== null) ||
       (term.id === 'bridge_terminal' && progress.bridgeFixed) ||
       (term.id === 'gate_terminal' && progress.gateOpen);
     drawTerminal(ctx, tx, ty, time, term.id === 'console_terminal', done);

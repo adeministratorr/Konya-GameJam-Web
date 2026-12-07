@@ -20,12 +20,16 @@ import {
 import {
   ActiveDialog,
   createInitialQuestProgress,
+  DifficultyMode,
   GamePhase,
   hasAllFourModules,
   HudSnapshot,
+  isRoutesV2Enabled,
   LevelId,
   loadHighScore,
+  MicroConfig,
   MicroGoal,
+  MicroRoute,
   MicroTheme,
   QuestProgress,
   saveHighScore,
@@ -37,18 +41,24 @@ const MAX_FRAME_DT = 0.05;
 
 export type HudListener = (snapshot: HudSnapshot) => void;
 
+export interface EngineOptions {
+  routesV2?: boolean;
+}
+
 export class GameJamQuestEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private input: GameInputController;
   private onHudChange: HudListener;
   private onExitConsole: () => void;
+  private readonly routesV2Enabled: boolean;
 
   private phase: GamePhase = 'TITLE';
   private previousPhaseBeforePause: GamePhase = 'PLAYING';
   private level: LevelDefinition = createWorld1_1();
   private player: PlayerBody = createPlayerBody(32, 144, false);
-  private progress: QuestProgress = createInitialQuestProgress();
+  private difficultyMode: DifficultyMode = 'normal';
+  private progress: QuestProgress = createInitialQuestProgress('normal');
   private highScore: number = loadHighScore();
 
   private cameraX = 0;
@@ -69,13 +79,15 @@ export class GameJamQuestEngine {
   private interactHint: string | null = null;
   private nearbyPrompt: { x: number; y: number; text: string } | null = null;
   private confetti: ConfettiPiece[] = [];
+  private confettiTimer = 0;
   private popups: PopParticle[] = [];
   private lastHudHash = '';
 
   constructor(
     canvas: HTMLCanvasElement,
     onHudChange: HudListener,
-    onExitConsole: () => void
+    onExitConsole: () => void,
+    options?: EngineOptions
   ) {
     this.canvas = canvas;
     const ctx = canvas.getContext('2d');
@@ -85,11 +97,12 @@ export class GameJamQuestEngine {
     this.ctx = ctx;
     this.onHudChange = onHudChange;
     this.onExitConsole = onExitConsole;
+    this.routesV2Enabled = options?.routesV2 ?? isRoutesV2Enabled();
 
     this.input = new GameInputController({
       onTogglePauseOrStart: () => this.handlePauseOrStartKey(),
       onRequestRestart: () => {
-        if (this.phase === 'PLAYING' || this.phase === 'MICRO_GAME') {
+        if (this.isPausablePhase()) {
           this.pause();
         }
       },
@@ -134,9 +147,17 @@ export class GameJamQuestEngine {
     }
   }
 
+  private isPausablePhase(): boolean {
+    return (
+      this.phase === 'PLAYING' ||
+      this.phase === 'MICRO_GAME' ||
+      this.phase === 'LEVEL_TRANSITION'
+    );
+  }
+
   public setEngaged(engaged: boolean): void {
     this.input.setEngaged(engaged);
-    if (!engaged && (this.phase === 'PLAYING' || this.phase === 'MICRO_GAME')) {
+    if (!engaged && this.isPausablePhase()) {
       this.pause();
     }
   }
@@ -152,13 +173,32 @@ export class GameJamQuestEngine {
     }
   }
 
+  public setDifficultyMode(mode: DifficultyMode): void {
+    if (this.difficultyMode === mode && this.progress.difficultyMode === mode) return;
+    this.difficultyMode = mode;
+    this.progress.difficultyMode = mode;
+    retroAudio.playSfx('select');
+    if (this.phase === 'PLAYING' || this.phase === 'MICRO_GAME' || this.phase === 'PAUSED') {
+      this.showBanner(
+        mode === 'easy'
+          ? 'Kolay Mod aktif: Sınırsız deneme ve yumuşak checkpoint dönüşü!'
+          : 'Normal Mod aktif: 3 can ile klasik Game Jam meydan okuması.'
+      );
+    } else {
+      this.emitHud(true);
+    }
+  }
+
   public startNewGame(): void {
     retroAudio.unlock();
     retroAudio.playSfx('start');
-    this.progress = createInitialQuestProgress();
+    this.progress = createInitialQuestProgress(this.difficultyMode);
     this.confetti = [];
+    this.confettiTimer = 0;
     this.popups = [];
     this.dialog = null;
+    this.transitionNextLevel = null;
+    this.transitionTimer = 0;
     this.input.setDialogOpen(false);
     this.statusBanner = null;
     this.loadLevel('world_1_1', true);
@@ -174,8 +214,75 @@ export class GameJamQuestEngine {
     this.startNewGame();
   }
 
+  public getMicroConfig(): MicroConfig | null {
+    if (!this.progress.selectedGoal || !this.progress.selectedTheme) {
+      return null;
+    }
+    if (this.routesV2Enabled && !this.progress.selectedRoute) {
+      return null;
+    }
+    return {
+      version: 2,
+      theme: this.progress.selectedTheme,
+      goal: this.progress.selectedGoal,
+      route: this.routesV2Enabled ? this.progress.selectedRoute! : 'classic',
+    };
+  }
+
+  public replayMicroGame(): void {
+    const config = this.getMicroConfig();
+    if (!config || !hasAllFourModules(this.progress.modules)) {
+      this.startNewGame();
+      return;
+    }
+    retroAudio.unlock();
+    retroAudio.playSfx('start');
+    this.confetti = [];
+    this.confettiTimer = 0;
+    this.dialog = null;
+    this.progress.collectedStars.clear();
+    this.progress.lives = 3;
+    this.progress.jamHours = 36;
+    this.loadLevel('micro_game', true);
+    this.phase = 'MICRO_GAME';
+    this.input.setDialogOpen(false);
+    this.input.setEngaged(true);
+    this.input.clearAll();
+    retroAudio.setGameAudioActive(true, this.level.musicTrack);
+    this.showBanner('Mikro oyun yeniden başladı! Kendi tasarımını tekrar test et.');
+    this.emitHud(true);
+    this.syncLoopState();
+  }
+
+  public retryDesignChoices(): void {
+    retroAudio.unlock();
+    retroAudio.playSfx('select');
+    this.confetti = [];
+    this.confettiTimer = 0;
+    this.dialog = null;
+    this.progress.collectedStars.clear();
+    this.progress.modules.design = false;
+    this.progress.selectedTheme = null;
+    this.progress.selectedRoute = null;
+    this.progress.lives = 3;
+    this.progress.jamHours = 12;
+    this.loadLevel('world_1_2', true);
+    this.phase = 'PLAYING';
+    this.input.setDialogOpen(false);
+    this.input.setEngaged(true);
+    this.input.clearAll();
+    retroAudio.setGameAudioActive(true, this.level.musicTrack);
+    this.showBanner(
+      this.routesV2Enabled
+        ? 'WORLD 1-2: Yeni tema ve rota seçip çıkıştan doğrudan final sahnesine geç!'
+        : 'WORLD 1-2: Yeni tema seçip çıkıştan doğrudan final sahnesine geç!'
+    );
+    this.emitHud(true);
+    this.syncLoopState();
+  }
+
   public pause(): void {
-    if (this.phase === 'PLAYING' || this.phase === 'MICRO_GAME') {
+    if (this.isPausablePhase()) {
       this.previousPhaseBeforePause = this.phase;
       this.phase = 'PAUSED';
       this.input.clearAll();
@@ -189,16 +296,21 @@ export class GameJamQuestEngine {
   public resume(): void {
     if (this.phase === 'PAUSED') {
       this.phase = this.previousPhaseBeforePause;
+      this.input.clearAll();
       this.input.setEngaged(true);
       retroAudio.unlock();
-      retroAudio.setGameAudioActive(true, this.level.musicTrack);
+      if (this.phase === 'LEVEL_TRANSITION') {
+        retroAudio.setGameAudioActive(false);
+      } else {
+        retroAudio.setGameAudioActive(true, this.level.musicTrack);
+      }
       this.emitHud(true);
       this.syncLoopState();
     }
   }
 
   public pauseIfPlaying(): void {
-    if (this.phase === 'PLAYING' || this.phase === 'MICRO_GAME') {
+    if (this.isPausablePhase()) {
       this.pause();
     }
   }
@@ -206,6 +318,9 @@ export class GameJamQuestEngine {
   public exitToTitle(): void {
     this.dialog = null;
     this.confetti = [];
+    this.confettiTimer = 0;
+    this.transitionNextLevel = null;
+    this.transitionTimer = 0;
     this.statusBanner = null;
     this.input.setDialogOpen(false);
     this.input.setEngaged(false);
@@ -272,62 +387,118 @@ export class GameJamQuestEngine {
       return;
     }
 
+    if (this.dialog.kind === 'route_terminal') {
+      const route: MicroRoute = optionId === 'elevated' ? 'elevated' : 'classic';
+      this.progress.selectedRoute = route;
+      retroAudio.playSfx('select');
+      this.checkAndAwardDesignModule();
+      this.closeDialog();
+      return;
+    }
+
     if (this.dialog.kind === 'bridge_terminal') {
-      if (optionId === 'repair_bridge') {
-        if (this.progress.codeFragments.size >= 2) {
-          this.progress.bridgeFixed = true;
-          if (this.level.bridgeTiles) {
-            for (const bt of this.level.bridgeTiles) {
-              this.level.grid[bt.row][bt.col] = 'B';
-            }
+      const applyBridgeRepair = (successBanner: string) => {
+        this.progress.bridgeFixed = true;
+        if (this.level.bridgeTiles) {
+          for (const bt of this.level.bridgeTiles) {
+            this.level.grid[bt.row][bt.col] = 'B';
           }
-          retroAudio.playSfx('repair');
-          this.showBanner('Köprü onarıldı! Karşıya güvenle geçebilirsin.');
-          this.closeDialog();
+        }
+        retroAudio.playSfx('repair');
+        this.showBanner(successBanner);
+        this.closeDialog();
+      };
+
+      if (optionId === 'repair_bridge' || optionId === 'bridge_cond_correct') {
+        if (this.progress.codeFragments.size >= 2) {
+          applyBridgeRepair(
+            optionId === 'bridge_cond_correct'
+              ? 'Doğru koşul! Köprü etkinleştirildi — karşıya güvenle geçebilirsin.'
+              : 'Köprü onarıldı! Karşıya güvenle geçebilirsin.'
+          );
         } else {
           retroAudio.playSfx('select');
           this.showBanner('Önce köprü öncesi 2 kod parçasını topla!');
           this.closeDialog();
         }
+        return;
+      }
+
+      if (optionId === 'bridge_cond_wrong_zero' || optionId === 'bridge_cond_wrong_infinite') {
+        // Safe educational feedback — NEVER costs a life or executes arbitrary code
+        retroAudio.playSfx('select');
+        const feedback =
+          optionId === 'bridge_cond_wrong_zero'
+            ? 'Bu koşul kod sayısı 0 iken köprüyü kapatır. 2 kod parçası toplandığında köprüyü açan koşulu seç! (Can kaybı yok)'
+            : 'Sonsuz bekleme (while true) köprüyü kilitler. 2 kod parçasını kontrol eden koşulu seç! (Can kaybı yok)';
+        this.dialog = { ...this.dialog, note: feedback };
+        this.showBanner(feedback);
+        return;
       }
       return;
     }
 
     if (this.dialog.kind === 'gate_terminal') {
-      if (optionId === 'open_gate') {
+      const applyGateOpen = (successBanner: string) => {
+        this.progress.gateOpen = true;
+        if (this.level.gateTiles) {
+          for (const gt of this.level.gateTiles) {
+            this.level.grid[gt.row][gt.col] = '.';
+          }
+        }
+        retroAudio.playSfx('repair');
+        if (!this.progress.modules.code) {
+          this.progress.modules.code = true;
+          this.progress.score += 100;
+          retroAudio.playSfx('module');
+          // Spawn celebratory Power-Up Mushroom right beside the unlocked gate!
+          this.spawnPowerUpMushroom(this.player.x + 12, this.player.y - 16, 40);
+          this.spawnPopup(this.player.x, this.player.y - 10, 'KOD +100', '#74D378');
+          this.showBanner(successBanner);
+        } else {
+          this.showBanner('Kapı açıldı! Test parkuruna ilerle.');
+        }
+        this.closeDialog();
+      };
+
+      if (optionId === 'open_gate' || optionId === 'gate_cond_correct') {
         if (this.progress.codeFragments.size >= 3) {
-          this.progress.gateOpen = true;
-          if (this.level.gateTiles) {
-            for (const gt of this.level.gateTiles) {
-              this.level.grid[gt.row][gt.col] = '.';
-            }
-          }
-          retroAudio.playSfx('repair');
-          if (!this.progress.modules.code) {
-            this.progress.modules.code = true;
-            this.progress.score += 100;
-            retroAudio.playSfx('module');
-            // Spawn celebratory Power-Up Mushroom right beside the unlocked gate!
-            this.spawnPowerUpMushroom(this.player.x + 12, this.player.y - 16, 40);
-            this.spawnPopup(this.player.x, this.player.y - 10, 'KOD +100', '#74D378');
-            this.showBanner('KOD modülü kazanıldı (+100)! Güç Mantarı belirdi!');
-          } else {
-            this.showBanner('Kapı açıldı! Test parkuruna ilerle.');
-          }
-          this.closeDialog();
+          applyGateOpen(
+            optionId === 'gate_cond_correct'
+              ? 'Doğru koşul! Kapı açıldı ve KOD modülü kazanıldı (+100)!'
+              : 'KOD modülü kazanıldı (+100)! Güç Mantarı belirdi!'
+          );
         } else {
           retroAudio.playSfx('select');
           this.showBanner('Kapıyı açmak için 3. kod parçasını da topla!');
           this.closeDialog();
         }
+        return;
+      }
+
+      if (optionId === 'gate_cond_wrong_lt' || optionId === 'gate_cond_wrong_false') {
+        // Safe educational feedback — NEVER costs a life or executes arbitrary code
+        retroAudio.playSfx('select');
+        const feedback =
+          optionId === 'gate_cond_wrong_lt'
+            ? 'kodParçası < 3 koşulu kapıyı kilitli tutar. 3 parça tamamlandığında açan koşulu seç! (Can kaybı yok)'
+            : 'if (false) bloğu hiçbir zaman çalışmaz! 3 kod parçasını doğrulayan koşulu seç! (Can kaybı yok)';
+        this.dialog = { ...this.dialog, note: feedback };
+        this.showBanner(feedback);
+        return;
       }
       return;
     }
 
     if (this.dialog.kind === 'console_terminal') {
       if (optionId === 'launch_micro') {
-        if (!hasAllFourModules(this.progress.modules)) {
-          this.showBanner('4 modül tamamlanmadan kartuş çalıştırılamaz!');
+        const config = this.getMicroConfig();
+        if (!hasAllFourModules(this.progress.modules) || !config) {
+          this.showBanner(
+            '4 modül ve tüm tasarım tercihleri (hedef, tema' +
+              (this.routesV2Enabled ? ', rota' : '') +
+              ') tamamlanmadan kartuş çalıştırılamaz!'
+          );
           this.closeDialog();
           return;
         }
@@ -368,7 +539,11 @@ export class GameJamQuestEngine {
 
   private handleVisibility = (): void => {
     if (document.hidden) {
+      this.input.clearAll();
       this.pauseIfPlaying();
+      if (this.phase === 'DIALOG') {
+        retroAudio.setGameAudioActive(false);
+      }
       this.stopLoop();
     } else {
       this.syncLoopState();
@@ -379,6 +554,7 @@ export class GameJamQuestEngine {
   };
 
   private handleWindowBlur = (): void => {
+    this.input.clearAll();
     this.pauseIfPlaying();
   };
 
@@ -386,15 +562,17 @@ export class GameJamQuestEngine {
     if (levelId === 'world_1_1') {
       this.level = createWorld1_1();
     } else if (levelId === 'world_1_2') {
-      this.level = createWorld1_2();
+      this.level = createWorld1_2(this.routesV2Enabled);
     } else if (levelId === 'world_1_3') {
       this.level = createWorld1_3();
     } else if (levelId === 'final_stage') {
       this.level = createFinalStage();
     } else {
-      const theme: MicroTheme = this.progress.selectedTheme ?? 'day';
-      const goal: MicroGoal = this.progress.selectedGoal ?? 'flag';
-      this.level = createMicroGameLevel(theme, goal);
+      const config = this.getMicroConfig();
+      const theme: MicroTheme = config?.theme ?? this.progress.selectedTheme ?? 'day';
+      const goal: MicroGoal = config?.goal ?? this.progress.selectedGoal ?? 'flag';
+      const route: MicroRoute = config?.route ?? (this.routesV2Enabled ? this.progress.selectedRoute ?? 'classic' : 'classic');
+      this.level = createMicroGameLevel(theme, goal, route);
     }
 
     this.player = createPlayerBody(this.level.spawnX, this.level.spawnY, this.progress.poweredUp);
@@ -432,10 +610,12 @@ export class GameJamQuestEngine {
   }
 
   private checkAndAwardDesignModule(): void {
+    const routeReady = !this.routesV2Enabled || this.progress.selectedRoute !== null;
     if (
       !this.progress.modules.design &&
       this.progress.npcsTalked.size >= 3 &&
-      this.progress.selectedTheme !== null
+      this.progress.selectedTheme !== null &&
+      routeReady
     ) {
       this.progress.modules.design = true;
       this.progress.score += 100;
@@ -443,16 +623,26 @@ export class GameJamQuestEngine {
       // Spawn reward Power-Up Mushroom when TASARIM module is earned!
       this.spawnPowerUpMushroom(this.player.x + 8, this.player.y - 18, -38);
       this.spawnPopup(this.player.x, this.player.y - 12, 'TASARIM +100', '#FFD34E');
-      this.showBanner('TASARIM modülü kazanıldı (+100)! Sağdaki yeşil çıkış kapısından 3. bölüme geç!');
-    } else if (this.progress.selectedTheme !== null) {
+      this.showBanner(
+        this.progress.modules.code && this.progress.modules.test
+          ? 'Yeni tasarım hazır! Sağdaki yeşil çıkış kapısından final sahnesine geç!'
+          : 'TASARIM modülü kazanıldı (+100)! Sağdaki yeşil çıkış kapısından 3. bölüme geç!'
+      );
+    } else {
       const missingNpcs = this.level.npcs
         .filter((n) => !this.progress.npcsTalked.has(n.id))
         .map((n) => n.name);
-      this.showBanner(
-        missingNpcs.length > 0
-          ? `Tema seçildi (${this.progress.selectedTheme === 'day' ? 'Gündüz' : 'Gece'}). Eksik konuşma: ${missingNpcs.join(', ')}!`
-          : 'Tema güncellendi! Sağdaki yeşil çıkış kapısına ilerle.'
-      );
+      const missingParts: string[] = [];
+      if (missingNpcs.length > 0) missingParts.push(`Eksik konuşma: ${missingNpcs.join(', ')}`);
+      if (this.progress.selectedTheme === null) missingParts.push('Tema seçimi gerekli');
+      if (this.routesV2Enabled && this.progress.selectedRoute === null) {
+        missingParts.push('Rota seçimi gerekli');
+      }
+      if (missingParts.length > 0) {
+        this.showBanner(`Tasarım güncellendi. ${missingParts.join(' · ')}!`);
+      } else {
+        this.showBanner('Tasarım güncellendi! Sağdaki yeşil çıkış kapısına ilerle.');
+      }
     }
   }
 
@@ -485,22 +675,32 @@ export class GameJamQuestEngine {
   }
 
   private spawnConfetti(): void {
-    if (this.prefersReducedMotion()) return;
+    if (this.prefersReducedMotion()) {
+      this.confetti = [];
+      this.confettiTimer = 0;
+      return;
+    }
     const colors = ['#FFD34E', '#6488FF', '#43A047', '#B94C20', '#FFF1C1'];
     this.confetti = Array.from({ length: 46 }, (_, i) => ({
       x: (i * 19) % VIEW_WIDTH,
       y: -10 - (i % 6) * 14,
       vx: ((i % 5) - 2) * 14,
-      vy: 34 + (i % 4) * 14,
+      vy: 48 + (i % 4) * 18,
       color: colors[i % colors.length],
     }));
+    this.confettiTimer = 2.6;
   }
 
   private shouldRunLoop(): boolean {
     if (this.phase === 'PLAYING' || this.phase === 'MICRO_GAME' || this.phase === 'LEVEL_TRANSITION') {
       return true;
     }
-    if (this.phase === 'COMPLETE' && !this.prefersReducedMotion() && this.confetti.length > 0) {
+    if (
+      this.phase === 'COMPLETE' &&
+      !this.prefersReducedMotion() &&
+      this.confetti.length > 0 &&
+      this.confettiTimer > 0
+    ) {
       return true;
     }
     return false;
@@ -600,10 +800,16 @@ export class GameJamQuestEngine {
     }
 
     if (this.phase === 'COMPLETE' && this.confetti.length > 0) {
+      this.confettiTimer -= dt;
       for (const c of this.confetti) {
         c.x += c.vx * dt;
         c.y += c.vy * dt;
-        if (c.y > 224) c.y = -8;
+      }
+      if (this.confettiTimer <= 0) {
+        this.confetti = [];
+        this.confettiTimer = 0;
+        this.stopLoop();
+        this.renderOnce();
       }
       return;
     }
@@ -717,6 +923,28 @@ export class GameJamQuestEngine {
       retroAudio.playSfx('shrink');
       this.spawnPopup(this.player.x, this.player.y - 8, 'KALKAN KORUDU!', '#FFF1C1');
       this.showBanner('Güç Mantarı seni korudu! Normal boyuta döndün.');
+      this.emitHud(true);
+      return;
+    }
+
+    // Easy Mode ("Kolay Mod"): unlimited attempts, gentle return to last checkpoint without GAME OVER
+    if (this.difficultyMode === 'easy') {
+      retroAudio.playSfx('shrink');
+      if (isPit && this.progress.poweredUp) {
+        this.progress.poweredUp = false;
+        setPlayerPowerSize(this.player, false);
+      }
+      this.player.x = this.progress.checkpointX;
+      this.player.y = this.progress.checkpointY;
+      this.player.vx = 0;
+      this.player.vy = 0;
+      this.player.invulnTimer = 2.0;
+      this.spawnPopup(this.player.x, this.player.y - 8, 'CHECKPOINT', '#74D378');
+      this.showBanner(
+        isPit
+          ? 'Kolay Mod: Güvenli noktaya (checkpoint) döndün — sınırsız deneme!'
+          : 'Kolay Mod: Checkpoint noktasına güvenle döndün — devam et!'
+      );
       this.emitHud(true);
       return;
     }
@@ -893,13 +1121,54 @@ export class GameJamQuestEngine {
       return;
     }
 
+    if (termId === 'route_terminal') {
+      this.openDialog({
+        kind: 'route_terminal',
+        speaker: 'WORLD 1-2 · ROTA TERMİNALİ',
+        title: 'Final Parkur Rotasını Seç',
+        body: 'Seçtiğin parkur rotası FINAL WORLD mikro oyununun gerçek platform mimarisini ve zıplama temposunu değiştirir.',
+        note: `Takım görüşmeleri: ${this.progress.npcsTalked.size}/3 · Tema: ${
+          this.progress.selectedTheme === 'day'
+            ? 'Gündüz'
+            : this.progress.selectedTheme === 'night'
+              ? 'Gece'
+              : 'seçilmedi'
+        }`,
+        choices: [
+          {
+            id: 'classic',
+            label: 'Rota A: Klasik Parkur',
+            description: 'Dengeli zemin boşlukları ve orta yükseklikte klasik 8-bit platform akışı.',
+            active: this.progress.selectedRoute === 'classic',
+          },
+          {
+            id: 'elevated',
+            label: 'Rota B: Yükselen Platformlar',
+            description: 'Kademeli yüksek gökyüzü terasları ve üst rota yıldız yerleşimi.',
+            active: this.progress.selectedRoute === 'elevated',
+          },
+        ],
+      });
+      return;
+    }
+
     if (termId === 'theme_terminal') {
       this.openDialog({
         kind: 'theme_terminal',
         speaker: 'WORLD 1-2 · TEMA TERMİNALİ',
         title: 'Final Oyununun Atmosferini Seç',
         body: 'Seçtiğin tema FINAL WORLD mikro oyununun gökyüzü, renk paleti ve platform görünümünü gerçekten değiştirir.',
-        note: `Takım görüşmeleri: ${this.progress.npcsTalked.size}/3 tamamlandı.`,
+        note:
+          `Takım görüşmeleri: ${this.progress.npcsTalked.size}/3 tamamlandı.` +
+          (this.routesV2Enabled
+            ? ` · Rota: ${
+                this.progress.selectedRoute === 'elevated'
+                  ? 'Yükselen'
+                  : this.progress.selectedRoute === 'classic'
+                    ? 'Klasik'
+                    : 'seçilmedi'
+              }`
+            : ''),
         choices: [
           {
             id: 'day',
@@ -929,18 +1198,47 @@ export class GameJamQuestEngine {
         body: this.progress.bridgeFixed
           ? 'Köprü zaten onarıldı ve aktif! Karşıya güvenle geçebilirsin.'
           : ready
-            ? '2 kod parçası hazır. Terminalden köprü geometrisini etkinleştirerek boşluğu kapatabilirsin.'
+            ? this.routesV2Enabled
+              ? '2 kod parçası hazır! Köprüyü etkinleştiren doğru koşul ifadesini seç (yanlış seçim can kaybettirmez).'
+              : '2 kod parçası hazır. Terminalden köprü geometrisini etkinleştirerek boşluğu kapatabilirsin.'
             : `Köprüyü onarmak için 2 kod parçası gerekiyor (Toplanan: ${this.progress.codeFragments.size}/2). Yanlış giriş can kaybettirmez.`,
         choices: this.progress.bridgeFixed
           ? []
-          : [
-              {
-                id: 'repair_bridge',
-                label: ready ? 'KÖPRÜYÜ ETKİNLEŞTİR' : 'ÖNCE 2 KOD PARÇASI TOPLA',
-                description: 'Köprü bloklarını sahneye ekler ve yolu açar.',
-                disabled: !ready,
-              },
-            ],
+          : !ready
+            ? [
+                {
+                  id: 'repair_bridge',
+                  label: 'ÖNCE 2 KOD PARÇASI TOPLA',
+                  description: 'Köprü bloklarını sahneye ekler ve yolu açar.',
+                  disabled: true,
+                },
+              ]
+            : this.routesV2Enabled
+              ? [
+                  {
+                    id: 'bridge_cond_correct',
+                    label: 'if (kodParçası >= 2) → Köprüyü aç',
+                    description: '2 veya daha fazla kod parçası varsa köprü bloklarını etkinleştirir.',
+                  },
+                  {
+                    id: 'bridge_cond_wrong_zero',
+                    label: 'if (kodParçası == 0) → Köprüyü kapat',
+                    description: 'Kod parçası yokken köprüyü kapalı tutar.',
+                  },
+                  {
+                    id: 'bridge_cond_wrong_infinite',
+                    label: 'while (true) → Köprüyü beklet',
+                    description: 'Sürekli bekleme döngüsünde kalır.',
+                  },
+                ]
+              : [
+                  {
+                    id: 'repair_bridge',
+                    label: 'KÖPRÜYÜ ETKİNLEŞTİR',
+                    description: 'Köprü bloklarını sahneye ekler ve yolu açar.',
+                    disabled: false,
+                  },
+                ],
       });
       return;
     }
@@ -954,34 +1252,76 @@ export class GameJamQuestEngine {
         body: this.progress.gateOpen
           ? 'Kapı açık! Güvenli test parkuruna ilerleyip TEST bayrağına ulaş.'
           : ready
-            ? '3/3 kod parçası hazır! Kapıyı açtığında KOD modülü kartuşuna eklenir.'
+            ? this.routesV2Enabled
+              ? '3/3 kod parçası hazır! Kapıyı açıp KOD modülünü kazandıracak doğru koşulu seç (yanlış seçim can kaybettirmez).'
+              : '3/3 kod parçası hazır! Kapıyı açtığında KOD modülü kartuşuna eklenir.'
             : `Kapıyı açmak için 3. kod parçasını da toplamalısın (Toplanan: ${this.progress.codeFragments.size}/3).`,
         choices: this.progress.gateOpen
           ? []
-          : [
-              {
-                id: 'open_gate',
-                label: ready ? 'KAPIYI AÇ VE KOD MODÜLÜNÜ AL' : '3. KOD PARÇASI GEREKLİ',
-                description: 'Kapı bloklarını kaldırır ve test parkurunu açar.',
-                disabled: !ready,
-              },
-            ],
+          : !ready
+            ? [
+                {
+                  id: 'open_gate',
+                  label: '3. KOD PARÇASI GEREKLİ',
+                  description: 'Kapı bloklarını kaldırır ve test parkurunu açar.',
+                  disabled: true,
+                },
+              ]
+            : this.routesV2Enabled
+              ? [
+                  {
+                    id: 'gate_cond_wrong_lt',
+                    label: 'if (kodParçası < 3) → Kapıyı kilitle',
+                    description: '3 parçadan azsa kapıyı kilitli bırakır.',
+                  },
+                  {
+                    id: 'gate_cond_correct',
+                    label: 'if (kodParçası >= 3) → Kapıyı aç',
+                    description: '3/3 kod parçası tamamlanınca kapı bloklarını kaldırır ve KOD modülünü verir.',
+                  },
+                  {
+                    id: 'gate_cond_wrong_false',
+                    label: 'if (false) → Kapıyı aç',
+                    description: 'Koşul her zaman yanlış olduğu için asla çalışmaz.',
+                  },
+                ]
+              : [
+                  {
+                    id: 'open_gate',
+                    label: 'KAPIYI AÇ VE KOD MODÜLÜNÜ AL',
+                    description: 'Kapı bloklarını kaldırır ve test parkurunu açar.',
+                    disabled: false,
+                  },
+                ],
       });
       return;
     }
 
     if (termId === 'console_terminal') {
-      const ready = hasAllFourModules(this.progress.modules);
-      const themeText = this.progress.selectedTheme === 'night' ? 'Gece' : 'Gündüz';
+      const config = this.getMicroConfig();
+      const ready = hasAllFourModules(this.progress.modules) && config !== null;
+      const themeText = config?.theme === 'night' ? 'Gece' : config?.theme === 'day' ? 'Gündüz' : 'seçilmedi';
       const goalText =
-        this.progress.selectedGoal === 'stars' ? '3 Yıldız Topla + Çıkış' : 'Bayrağa Ulaş';
+        config?.goal === 'stars'
+          ? '3 Yıldız Topla + Çıkış'
+          : config?.goal === 'flag'
+            ? 'Bayrağa Ulaş'
+            : 'seçilmedi';
+      const routeText =
+        config?.route === 'elevated'
+          ? 'Yükselen Platformlar'
+          : config?.route === 'classic'
+            ? 'Klasik Parkur'
+            : 'seçilmedi';
       this.openDialog({
         kind: 'console_terminal',
         speaker: 'FINAL WORLD · SUNUM KONSOLU',
         title: 'Kartuşu Konsola Yerleştir',
         body: ready
-          ? `FİKİR, TASARIM, KOD ve TEST modülleri tamam! Seçtiğin "${themeText}" teması ve "${goalText}" hedefiyle kendi mikro oyununu şimdi oyna.`
-          : 'Tüm 4 modül tamamlanmadan kartuş başlatılamaz.',
+          ? `FİKİR, TASARIM, KOD ve TEST modülleri tamam! Seçtiğin "${themeText}" teması${
+              this.routesV2Enabled ? `, "${routeText}" rotası` : ''
+            } ve "${goalText}" hedefiyle kendi mikro oyununu şimdi oyna.`
+          : 'Tüm 4 modül ve tasarım tercihleri tamamlanmadan kartuş başlatılamaz.',
         choices: [
           {
             id: 'launch_micro',
@@ -1023,10 +1363,22 @@ export class GameJamQuestEngine {
         if (missingNpcs.length > 0) {
           parts.push(`Konuşmadığın ekip üyesi: ${missingNpcs.join(', ')}`);
         }
+        if (this.routesV2Enabled && this.progress.selectedRoute === null) {
+          parts.push('ROTA TERMİNALİ (E) ile parkur rotası seç');
+        }
         if (this.progress.selectedTheme === null) {
           parts.push('TEMA TERMİNALİ (E) ile Gündüz/Gece teması seç');
         }
         this.showBanner(`Çıkış kilitli! ${parts.join(' · ')}.`);
+        return;
+      }
+      if (this.progress.modules.code && this.progress.modules.test) {
+        this.progress.jamHours = 36;
+        this.triggerTransition(
+          'final_stage',
+          'FINAL WORLD — YENİ TASARIM HAZIR',
+          'Yeni tema ve rota tercihlerinle kartuşunu konsola tak!'
+        );
         return;
       }
       this.progress.jamHours = 24;
@@ -1098,11 +1450,14 @@ export class GameJamQuestEngine {
       score: this.progress.score,
       highScore: this.highScore,
       lives: this.progress.lives,
+      difficultyMode: this.difficultyMode,
+      routesV2Enabled: this.routesV2Enabled,
       poweredUp: this.progress.poweredUp,
       enemiesStomped: this.progress.enemiesStomped,
       elapsedSeconds: Math.floor(this.progress.elapsedSeconds),
       selectedGoal: this.progress.selectedGoal,
       selectedTheme: this.progress.selectedTheme,
+      selectedRoute: this.progress.selectedRoute,
       npcsTalkedCount: this.progress.npcsTalked.size,
       codeFragmentsCollected: this.progress.codeFragments.size,
       bridgeFixed: this.progress.bridgeFixed,
@@ -1119,7 +1474,7 @@ export class GameJamQuestEngine {
 
   private emitHud(force: boolean): void {
     const snap = this.buildHudSnapshot();
-    const hash = `${snap.phase}|${snap.levelId}|${snap.jamHours}|${snap.score}|${snap.lives}|${snap.poweredUp}|${snap.enemiesStomped}|${snap.elapsedSeconds}|${snap.modules.idea}${snap.modules.design}${snap.modules.code}${snap.modules.test}|${snap.selectedGoal}|${snap.selectedTheme}|${snap.npcsTalkedCount}|${snap.codeFragmentsCollected}|${snap.microStarsCollected}|${snap.interactHint}|${snap.statusBanner}|${snap.dialog?.title ?? ''}`;
+    const hash = `${snap.phase}|${snap.levelId}|${snap.jamHours}|${snap.score}|${snap.lives}|${snap.difficultyMode}|${snap.routesV2Enabled}|${snap.poweredUp}|${snap.enemiesStomped}|${snap.elapsedSeconds}|${snap.modules.idea}${snap.modules.design}${snap.modules.code}${snap.modules.test}|${snap.selectedGoal}|${snap.selectedTheme}|${snap.selectedRoute}|${snap.npcsTalkedCount}|${snap.codeFragmentsCollected}|${snap.microStarsCollected}|${snap.interactHint}|${snap.statusBanner}|${snap.dialog?.title ?? ''}`;
     if (!force && hash === this.lastHudHash) return;
     this.lastHudHash = hash;
     this.onHudChange(snap);

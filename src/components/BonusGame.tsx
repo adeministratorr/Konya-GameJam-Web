@@ -23,11 +23,14 @@ const INITIAL_HUD: HudSnapshot = {
   score: 0,
   highScore: 0,
   lives: 3,
+  difficultyMode: 'normal',
+  routesV2Enabled: false,
   poweredUp: false,
   enemiesStomped: 0,
   elapsedSeconds: 0,
   selectedGoal: null,
   selectedTheme: null,
+  selectedRoute: null,
   npcsTalkedCount: 0,
   codeFragmentsCollected: 0,
   bridgeFixed: false,
@@ -71,7 +74,7 @@ export function BonusGame({
   autoStart = false,
   initialExpanded = false,
 }: BonusGameProps) {
-  const sectionRef = useRef<HTMLElement | null>(null);
+  const sectionRef = useRef<HTMLDivElement | null>(null);
   const consoleRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const joystickRef = useRef<HTMLDivElement | null>(null);
@@ -91,6 +94,8 @@ export function BonusGame({
   const [consoleEngaged, setConsoleEngaged] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [expandedMode, setExpandedMode] = useState(initialExpanded);
+  const [showTutorial, setShowTutorial] = useState(true);
+  const [leftHanded, setLeftHanded] = useState(false);
   const [joystickActive, setJoystickActive] = useState(false);
   const [joystickJumpActive, setJoystickJumpActive] = useState(false);
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -183,6 +188,7 @@ export function BonusGame({
       observer.disconnect();
       engine.destroy();
       engineRef.current = null;
+      autoStartTriggeredRef.current = false;
     };
   }, [autoStart, initialExpanded]);
 
@@ -297,8 +303,11 @@ export function BonusGame({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [confirmRestart, hud.phase, hud.dialog, cancelRestartConfirm]);
 
-  const engageAndStart = (forceFullscreen = false) => {
+  const engageAndStart = (forceFullscreen = false, forceMode?: 'normal' | 'easy') => {
     retroAudio.unlock();
+    if (forceMode) {
+      engineRef.current?.setDifficultyMode(forceMode);
+    }
     if (forceFullscreen || isMobileTouchViewport()) {
       setExpandedMode(true);
       expandedModeRef.current = true;
@@ -308,6 +317,12 @@ export function BonusGame({
     engineRef.current?.setEngaged(true);
     engineRef.current?.startNewGame();
     focusConsoleDesktopOnly();
+  };
+
+  const handleToggleDifficulty = () => {
+    retroAudio.unlock();
+    const nextMode = hud.difficultyMode === 'easy' ? 'normal' : 'easy';
+    engineRef.current?.setDifficultyMode(nextMode);
   };
 
   const handleTogglePause = () => {
@@ -571,41 +586,35 @@ export function BonusGame({
     (hud.modules.code ? 1 : 0) +
     (hud.modules.test ? 1 : 0);
 
-  const objectiveText =
-    hud.statusBanner ??
-    hud.interactHint ??
-    (hud.levelId === 'world_1_1'
+  const persistentObjective =
+    hud.levelId === 'world_1_1'
       ? hud.modules.idea && hud.selectedGoal
         ? '1. bölüm hazır! Sağdaki yeşil borudan 2. bölüme geç →'
-        : `Görev: ? bloğuna vur (${hud.modules.idea ? '✓' : '0/1'}) ve HEDEF TERMİNALİ ile hedef seç (${hud.selectedGoal ? '✓' : 'seçilmedi'}).`
+        : `Şimdi: ? bloğuna vur (${hud.modules.idea ? '✓' : '0/1'}) ve HEDEF TERMİNALİ ile hedef seç (${hud.selectedGoal ? '✓' : 'seçilmedi'}) →`
       : hud.levelId === 'world_1_2'
         ? hud.modules.design
-          ? 'TASARIM modülü tamam! Sağdaki yeşil çıkış kapısından 3. bölüme geç →'
-          : `Görev: 3 takım arkadaşınla konuş (${hud.npcsTalkedCount}/3) ve TEMA TERMİNALİ ile temayı seç (${hud.selectedTheme ? '✓' : 'seçilmedi'}).`
+          ? 'TASARIM modülü tamam! Sağdaki yeşil çıkış kapısından devam et →'
+          : hud.routesV2Enabled
+            ? `Şimdi: 3 takım arkadaşınla konuş (${hud.npcsTalkedCount}/3) · ROTA (${hud.selectedRoute ? '✓' : 'seçilmedi'}) · TEMA (${hud.selectedTheme ? '✓' : 'seçilmedi'}) →`
+            : `Şimdi: 3 takım arkadaşınla konuş (${hud.npcsTalkedCount}/3) ve TEMA TERMİNALİ ile temayı seç (${hud.selectedTheme ? '✓' : 'seçilmedi'}) →`
         : hud.levelId === 'world_1_3'
           ? hud.gateOpen
-            ? 'Kapı açık! Sağdaki test parkurunu geçip bayrağa ulaş →'
-            : `Görev: 3 kod parçasını topla (${hud.codeFragmentsCollected}/3) · Köprü (${hud.bridgeFixed ? '✓' : '2 kod'}) · Kapı (${hud.gateOpen ? '✓' : '3 kod'}).`
+            ? 'Kapı açık! Sağdaki test parkurunu geçip TEST bayrağına ulaş →'
+            : `Şimdi: 3 kod parçasını topla (${hud.codeFragmentsCollected}/3) · Köprü (${hud.bridgeFixed ? '✓' : '2 kod'}) · Kapı (${hud.gateOpen ? '✓' : '3 kod'}) →`
           : hud.levelId === 'final_stage'
-            ? 'Görev: Sahnedeki OYUN KONSOLU ile 4 modüllü kartuşunu yerleştir!'
+            ? 'Şimdi: Sahnedeki OYUN KONSOLU (E / AÇ) ile 4 modüllü kartuşunu yerleştir →'
             : hud.selectedGoal === 'stars'
               ? hud.microStarsCollected >= hud.microStarsTotal
                 ? '3/3 Yıldız tamam! Sağdaki yeşil çıkış kapısına ulaş →'
-                : `Final Mikro Oyun: 3 yıldızı topla (${hud.microStarsCollected}/${hud.microStarsTotal}) ve çıkış kapısına ulaş!`
-              : 'Final Mikro Oyun: Düşmanları aşarak bölüm sonu bayrağına ulaş!');
+                : `Final Mikro Oyun: 3 yıldızı topla (${hud.microStarsCollected}/${hud.microStarsTotal}) ve çıkış kapısına ulaş →`
+              : 'Final Mikro Oyun: Düşmanları aşarak sağdaki bölüm sonu bayrağına ulaş →';
 
   const interactShortLabel = hud.interactHint
     ? hud.interactHint.replace(' için E tuşuna bas', '')
     : null;
 
   return (
-    <section
-      id="play"
-      ref={sectionRef}
-      aria-labelledby="game-section-heading"
-      className="bg-[#141426] text-[#FFF1C1] py-12 sm:py-18 border-b-4 border-[#090914]"
-    >
-      <div className="section-container">
+    <div ref={sectionRef} className="section-container">
         {/* Section Heading */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
           <div>
@@ -658,13 +667,19 @@ export function BonusGame({
                   <span className="hidden sm:inline"> — {hud.worldSubtitle}</span>
                 </span>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="inline-flex items-center gap-0.5 sm:hidden" aria-label={`Can: ${hud.lives}`}>
-                    {[0, 1, 2].map((i) => (
-                      <span key={i} className={i < hud.lives ? 'opacity-100' : 'opacity-25'}>
-                        <PixelIcon kind="heart" className="w-3 h-3" />
-                      </span>
-                    ))}
-                  </span>
+                  {hud.difficultyMode === 'easy' ? (
+                    <span className="sm:hidden font-hud text-[8px] px-1 py-0.5 bg-[#1B4D20] border border-[#74D378] text-[#74D378]">
+                      ∞ KOLAY
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-0.5 sm:hidden" aria-label={`Can: ${hud.lives}`}>
+                      {[0, 1, 2].map((i) => (
+                        <span key={i} className={i < hud.lives ? 'opacity-100' : 'opacity-25'}>
+                          <PixelIcon kind="heart" className="w-3 h-3" />
+                        </span>
+                      ))}
+                    </span>
+                  )}
                   <span className="sm:hidden font-hud text-[8px] text-[#74D378] tabular-nums">
                     {earnedCount}/4 · {hud.jamHours}H
                   </span>
@@ -680,13 +695,45 @@ export function BonusGame({
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
+                onClick={handleToggleDifficulty}
+                aria-pressed={hud.difficultyMode === 'easy'}
+                aria-label={
+                  hud.difficultyMode === 'easy'
+                    ? 'Kolay Mod açık (sınırsız deneme). Normal moda geçmek için tıkla'
+                    : 'Normal Mod açık (3 can). Kolay Moda geçmek için tıkla'
+                }
+                className={`px-2 sm:px-2.5 py-1.5 min-h-[44px] border-2 font-pixel text-xs inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                  hud.difficultyMode === 'easy'
+                    ? 'border-[#74D378] bg-[#1B4D20] text-white'
+                    : 'border-[#FFF1C1]/60 bg-[#141426] text-[#FFF1C1] hover:border-[#74D378]'
+                }`}
+              >
+                <span>{hud.difficultyMode === 'easy' ? '∞ Kolay' : 'Normal'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowTutorial((prev) => !prev)}
+                aria-expanded={showTutorial}
+                aria-label="Kısa oyun ipuçlarını aç veya kapat"
+                className={`hidden md:inline-flex items-center px-2.5 py-1.5 min-h-[44px] border-2 font-pixel text-xs cursor-pointer whitespace-nowrap ${
+                  showTutorial
+                    ? 'border-[#FFD34E] bg-[#243F89] text-[#FFD34E]'
+                    : 'border-[#FFF1C1]/50 bg-[#141426] text-[#FFF1C1] hover:border-[#FFD34E]'
+                }`}
+              >
+                ? İpucu
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   retroAudio.unlock();
                   onToggleMute();
                 }}
                 aria-pressed={audio.muted}
                 aria-label={audio.muted ? 'Oyun sesini aç' : 'Oyun sesini kapat'}
-                className={`px-2 sm:px-2.5 py-1.5 min-h-[40px] min-w-[40px] border-2 font-pixel text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                className={`px-2 sm:px-2.5 py-1.5 min-h-[44px] min-w-[44px] border-2 font-pixel text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   audio.muted
                     ? 'border-[#FFD34E] bg-[#B94C20] text-white'
                     : 'border-[#FFF1C1]/70 bg-[#141426] text-[#FFF1C1] hover:bg-[#243F89]'
@@ -699,7 +746,7 @@ export function BonusGame({
               <button
                 type="button"
                 onClick={handleTogglePause}
-                className="px-2.5 sm:px-3 py-1.5 min-h-[40px] border-2 border-[#FFD34E] bg-[#243F89] text-white hover:bg-[#3354B0] font-pixel text-xs cursor-pointer whitespace-nowrap"
+                className="px-2.5 sm:px-3 py-1.5 min-h-[44px] border-2 border-[#FFD34E] bg-[#243F89] text-white hover:bg-[#3354B0] font-pixel text-xs cursor-pointer whitespace-nowrap"
               >
                 {hud.phase === 'TITLE'
                   ? 'Başlat'
@@ -714,7 +761,7 @@ export function BonusGame({
                   retroAudio.unlock();
                   setExpandedMode((prev) => !prev);
                 }}
-                className="hidden sm:inline-flex items-center px-2.5 py-1.5 min-h-[40px] border-2 border-[#6488FF] bg-[#141426] text-[#FFF1C1] hover:bg-[#243F89] font-pixel text-xs cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex items-center px-2.5 py-1.5 min-h-[44px] border-2 border-[#6488FF] bg-[#141426] text-[#FFF1C1] hover:bg-[#243F89] font-pixel text-xs cursor-pointer whitespace-nowrap"
               >
                 {expandedMode ? 'Küçült' : 'Tam Ekran'}
               </button>
@@ -723,7 +770,7 @@ export function BonusGame({
                 <button
                   type="button"
                   onClick={openRestartConfirm}
-                  className="hidden sm:inline-flex items-center px-2.5 py-1.5 min-h-[40px] border-2 border-[#B94C20] bg-[#141426] text-[#FFF1C1] hover:bg-[#B94C20] font-pixel text-xs cursor-pointer whitespace-nowrap"
+                  className="hidden sm:inline-flex items-center px-2.5 py-1.5 min-h-[44px] border-2 border-[#B94C20] bg-[#141426] text-[#FFF1C1] hover:bg-[#B94C20] font-pixel text-xs cursor-pointer whitespace-nowrap"
                 >
                   Sıfırla
                 </button>
@@ -734,7 +781,7 @@ export function BonusGame({
                   type="button"
                   onClick={handleExitConsole}
                   aria-label="Oyun konsolundan çık"
-                  className="px-2.5 py-1.5 min-h-[40px] border-2 border-[#FFF1C1]/70 bg-[#141426] text-[#FFF1C1] hover:bg-[#B94C20] font-pixel text-xs cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1.5 min-h-[44px] border-2 border-[#FFF1C1]/70 bg-[#141426] text-[#FFF1C1] hover:bg-[#B94C20] font-pixel text-xs cursor-pointer whitespace-nowrap"
                 >
                   ✕ Çık
                 </button>
@@ -771,14 +818,27 @@ export function BonusGame({
 
             <div>
               <span className="font-hud text-[8px] sm:text-[9px] text-[#89A7FF] block">CAN & GÜÇ</span>
-              <div className="flex flex-wrap items-center gap-1.5 mt-1" aria-label={`Kalan can: ${hud.lives} / 3`}>
-                <div className="flex items-center gap-0.5">
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className={i < hud.lives ? 'opacity-100' : 'opacity-25'}>
-                      <PixelIcon kind="heart" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </span>
-                  ))}
-                </div>
+              <div
+                className="flex flex-wrap items-center gap-1.5 mt-1"
+                aria-label={
+                  hud.difficultyMode === 'easy'
+                    ? 'Kolay Mod: Sınırsız deneme'
+                    : `Kalan can: ${hud.lives} / 3`
+                }
+              >
+                {hud.difficultyMode === 'easy' ? (
+                  <span className="font-hud text-[9px] px-1.5 py-0.5 border border-[#74D378] bg-[#1B4D20] text-[#74D378]">
+                    ∞ KOLAY MOD
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-0.5">
+                    {[0, 1, 2].map((i) => (
+                      <span key={i} className={i < hud.lives ? 'opacity-100' : 'opacity-25'}>
+                        <PixelIcon kind="heart" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <span
                   className={`font-hud text-[8px] px-1.5 py-0.5 border ${
                     hud.poweredUp
@@ -825,19 +885,61 @@ export function BonusGame({
             </div>
           </div>
 
-          {/* Live Objective Status Bar */}
+          {/* Short Dismissible Interactive Tutorial Card (First-Time Student Onboarding) */}
+          {showTutorial && (
+            <section
+              data-testid="game-tutorial-card"
+              aria-label="Hızlı oyun rehberi"
+              className="game-tutorial-card mb-1.5 bg-[#192347] border-2 border-[#FFD34E] px-3 py-2 text-xs text-[#FFF1C1] flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-3 font-body text-[11px] leading-snug">
+                <span>
+                  <strong className="text-[#FFD34E]">1. Hareket & Zıpla:</strong> Joystick (◀ ▶ ▲) veya A/D + Space
+                </span>
+                <span>
+                  <strong className="text-[#74D378]">2. Etkileşim:</strong> NPC ve terminallerde <strong>AÇ</strong> / <strong>E</strong>
+                </span>
+                <span>
+                  <strong className="text-[#89A7FF]">3. Hedef:</strong> 4 modülü topla → Kendi mikro oyununu oyna!
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTutorial(false)}
+                className="px-3 py-1.5 min-h-[40px] border-2 border-[#FFD34E] bg-[#141426] text-[#FFD34E] hover:bg-[#FFD34E] hover:text-[#141426] font-pixel text-xs cursor-pointer whitespace-nowrap self-end sm:self-center shrink-0"
+              >
+                Anladım
+              </button>
+            </section>
+          )}
+
+          {/* Permanent 'Şimdi Ne Yapmalıyım?' Objective Bar (Never hidden by 4s status banner) */}
           <div
-            aria-live="polite"
-            className="game-objective-bar mb-1.5 min-h-[30px] flex flex-wrap items-center justify-between gap-1.5 bg-[#141426] border-2 border-[#FFF1C1]/20 px-2.5 py-1 font-body text-[11px] sm:text-xs text-[#FFF1C1] shrink-0"
+            data-testid="persistent-objective-bar"
+            className="game-objective-bar mb-1.5 min-h-[30px] flex flex-wrap items-center justify-between gap-1.5 bg-[#141426] border-2 border-[#6488FF]/60 px-2.5 py-1 font-body text-[11px] sm:text-xs text-[#FFF1C1] shrink-0"
           >
-            <span className="leading-snug">{objectiveText}</span>
+            <span className="leading-snug font-medium">{persistentObjective}</span>
             {hud.selectedGoal && (
               <span className="font-hud text-[8px] sm:text-[9px] text-[#FFD34E] whitespace-nowrap">
                 {hud.selectedGoal === 'flag' ? 'BAYRAK' : '3 YILDIZ'}
                 {hud.selectedTheme ? ` · ${hud.selectedTheme === 'day' ? 'GÜNDÜZ' : 'GECE'}` : ''}
+                {hud.routesV2Enabled && hud.selectedRoute
+                  ? ` · ${hud.selectedRoute === 'elevated' ? 'YÜKSELEN' : 'KLASİK'}`
+                  : ''}
               </span>
             )}
           </div>
+
+          {/* Dedicated Temporary Event Banner (Separate from permanent objective) */}
+          {hud.statusBanner && (
+            <div
+              data-testid="game-status-toast"
+              aria-live="polite"
+              className="game-status-toast mb-1.5 bg-[#243F89] border-2 border-[#FFD34E] px-2.5 py-1 font-body text-[11px] sm:text-xs text-[#FFF1C1] shrink-0"
+            >
+              {hud.statusBanner}
+            </div>
+          )}
 
           {/* 16:9 Canvas Viewport */}
           <div className="flex-1 min-h-0 flex items-center justify-center w-full">
@@ -865,15 +967,22 @@ export function BonusGame({
                   <div className="mt-2.5 sm:mt-4 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
-                      onClick={() => engageAndStart(false)}
+                      onClick={() => engageAndStart(false, 'normal')}
                       className="pixel-btn pixel-btn-gold text-xs sm:text-base"
                     >
                       <PixelIcon kind="play" className="w-4 h-4" />
                       <span>OYUNU BAŞLAT</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => engageAndStart(false, 'easy')}
+                      className="pixel-btn pixel-btn-green text-xs sm:text-sm"
+                    >
+                      <span>∞ KOLAY MOD</span>
+                    </button>
                   </div>
                   <p className="mt-2 font-body text-[10px] sm:text-[11px] text-[#89A7FF]">
-                    Telefonda sanal joystick · Klavye: A/D, Space, E
+                    Telefonda sanal joystick · Klavye: A/D, Space, E · Kolay Mod: sınırsız deneme
                   </p>
                 </div>
               )}
@@ -941,10 +1050,17 @@ export function BonusGame({
                   <div className="mt-3 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
-                      onClick={() => engageAndStart(expandedMode)}
+                      onClick={() => engageAndStart(expandedMode, 'normal')}
                       className="pixel-btn pixel-btn-gold text-xs sm:text-sm"
                     >
                       TEKRAR DENE
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => engageAndStart(expandedMode, 'easy')}
+                      className="pixel-btn pixel-btn-green text-xs sm:text-sm"
+                    >
+                      ∞ KOLAY MODDA DENE
                     </button>
                     <a
                       href="#muracaat"
@@ -1158,7 +1274,11 @@ export function BonusGame({
                   GAME READY!
                 </h4>
 
-                <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-left bg-[#1E1E38] border-2 border-[#6488FF] p-3 font-body text-xs">
+                <div
+                  className={`mt-3 grid grid-cols-2 ${
+                    hud.routesV2Enabled ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
+                  } gap-2 text-left bg-[#1E1E38] border-2 border-[#6488FF] p-3 font-body text-xs`}
+                >
                   <div>
                     <span className="text-[#89A7FF] block text-[10px]">OYUN HEDEFİ</span>
                     <strong className="text-white">
@@ -1171,6 +1291,14 @@ export function BonusGame({
                       {hud.selectedTheme === 'night' ? 'Gece' : 'Gündüz'}
                     </strong>
                   </div>
+                  {hud.routesV2Enabled && (
+                    <div>
+                      <span className="text-[#89A7FF] block text-[10px]">ROTA</span>
+                      <strong className="text-white">
+                        {hud.selectedRoute === 'elevated' ? 'Yükselen' : 'Klasik'}
+                      </strong>
+                    </div>
+                  )}
                   <div>
                     <span className="text-[#89A7FF] block text-[10px]">SÜRE</span>
                     <strong className="text-white tabular-nums">
@@ -1186,14 +1314,39 @@ export function BonusGame({
                 <p className="mt-2 font-body text-[11px] text-[#FFF1C1]/80">
                   Tamamlanan modüller: FİKİR · TASARIM · KOD · TEST · Etkisizleştirilen düşman: {hud.enemiesStomped}.
                 </p>
+                <p className="mt-1 font-body text-[10px] text-[#89A7FF]">
+                  Bu mini oyun kurgusal bir deneyimdir; kamp kabulü veya resmî değerlendirme yerine geçmez.
+                </p>
 
-                <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConsoleEngaged(true);
+                      engineRef.current?.replayMicroGame();
+                      focusConsoleDesktopOnly();
+                    }}
+                    className="pixel-btn pixel-btn-gold text-xs sm:text-sm w-full sm:w-auto"
+                  >
+                    MİKRO OYUNU TEKRAR OYNA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConsoleEngaged(true);
+                      engineRef.current?.retryDesignChoices();
+                      focusConsoleDesktopOnly();
+                    }}
+                    className="pixel-btn pixel-btn-night text-xs sm:text-sm w-full sm:w-auto"
+                  >
+                    YENİ TASARIM DENE
+                  </button>
                   <button
                     type="button"
                     onClick={() => engageAndStart(expandedMode)}
-                    className="pixel-btn pixel-btn-gold text-xs sm:text-sm w-full sm:w-auto"
+                    className="pixel-btn pixel-btn-brick text-xs sm:text-sm w-full sm:w-auto"
                   >
-                    TEKRAR OYNA
+                    MACERA BAŞTAN
                   </button>
                   <a
                     href="#training"
@@ -1215,7 +1368,13 @@ export function BonusGame({
           )}
 
           {/* Retro Handheld Controller Deck — Circular Analog-Feel Thumbstick + Staggered Round A/B Arcade Buttons */}
-          <div className="game-touch-deck touch-pad-zone mt-2 px-3 py-3 sm:px-5 sm:py-3.5 bg-[#131325] border-2 border-[#2A335C] flex items-center justify-between gap-4 select-none shrink-0">
+          <div
+            data-testid="game-touch-deck"
+            data-handedness={leftHanded ? 'left' : 'right'}
+            className={`game-touch-deck touch-pad-zone mt-2 px-3 py-3 sm:px-5 sm:py-3.5 bg-[#131325] border-2 border-[#2A335C] flex items-center justify-between gap-4 select-none shrink-0 ${
+              leftHanded ? 'flex-row-reverse' : ''
+            }`}
+          >
             {/* Left Thumb: Precision Circular Recessed Arcade Joystick */}
             <div className="flex flex-col items-center gap-1.5">
               <div
@@ -1350,18 +1509,30 @@ export function BonusGame({
               </span>
             </div>
 
-            {/* Center Console Speaker Grille Accent (Handheld authenticity on mobile & tablet) */}
-            <div
-              aria-hidden="true"
-              className="hidden sm:flex flex-col items-center gap-1.5 opacity-45"
-            >
-              <div className="flex gap-1.5">
+            {/* Center Console Speaker Grille + Left-Handed Ergonomic Toggle */}
+            <div className="flex flex-col items-center gap-2">
+              <div
+                aria-hidden="true"
+                className="hidden sm:flex gap-1.5 opacity-45"
+              >
                 <span className="w-1.5 h-6 rounded-full bg-[#090914] border border-[#FFF1C1]/15 -rotate-12" />
                 <span className="w-1.5 h-6 rounded-full bg-[#090914] border border-[#FFF1C1]/15 -rotate-12" />
                 <span className="w-1.5 h-6 rounded-full bg-[#090914] border border-[#FFF1C1]/15 -rotate-12" />
                 <span className="w-1.5 h-6 rounded-full bg-[#090914] border border-[#FFF1C1]/15 -rotate-12" />
               </div>
-              <span className="font-hud text-[7px] text-[#89A7FF] tracking-widest">GENÇTEK PAD</span>
+              <button
+                type="button"
+                onClick={() => setLeftHanded((prev) => !prev)}
+                aria-pressed={leftHanded}
+                aria-label="Solak düzeni aç veya kapat (joystick ve aksiyon tuşlarının yerini değiştirir)"
+                className={`px-2 py-1.5 min-h-[44px] border-2 font-hud text-[8px] sm:text-[9px] tracking-wider cursor-pointer whitespace-nowrap ${
+                  leftHanded
+                    ? 'border-[#FFD34E] bg-[#243F89] text-[#FFD34E]'
+                    : 'border-[#FFF1C1]/30 bg-[#141426] text-[#89A7FF] hover:border-[#FFD34E]'
+                }`}
+              >
+                ⇄ {leftHanded ? 'SOLAK AÇIK' : 'SOLAK DÜZEN'}
+              </button>
             </div>
 
             {/* Right Thumb: Authentic Staggered Round Arcade B (AÇ) & A (ZIPLA) Action Cluster */}
@@ -1415,7 +1586,6 @@ export function BonusGame({
           </div>
         </div>
       </div>
-    </section>
   );
 }
 

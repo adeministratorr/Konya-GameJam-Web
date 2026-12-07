@@ -78,6 +78,8 @@ section[id] {
 
   .game-handheld-expanded .game-hud-strip,
   .game-handheld-expanded .game-objective-bar,
+  .game-handheld-expanded .game-status-toast,
+  .game-handheld-expanded .game-tutorial-card,
   .game-handheld-expanded .game-interact-slot {
     display: none;
   }

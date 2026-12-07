@@ -68,7 +68,7 @@
 
 ## Kurulum ve Çalıştırma
 
-Gereksinimler: **Node.js 20+** (`engines.node: ">=20.0.0"`) ve **npm** (depoda mevcut `bun.lock` korunmuştur).
+Gereksinimler: **Node.js 22.22.2+** (`engines.node: ">=22.22.2"`, Vite 8 / Vitest 5 / jsdom 31 alt sınırı) ve **npm** (depoda mevcut `bun.lock` korunmuştur).
 
 ```bash
 # Bağımlılıkları yükle
@@ -113,7 +113,7 @@ firebase login
 npm run deploy
 ```
 
-> `firebase.json`, `dist/` klasörünü yayınlar; hash'li üretim paketlerini `/build-assets/**` altında 1 yıllık `immutable` önbellekle, hash'siz statik logo/afiş dosyalarını ise `/assets/**` altında yeniden doğrulanabilir kısa önbellekle (`max-age=3600, must-revalidate`) sunar. `index.html`, `robots.txt` ve `sitemap.xml` için `no-cache` uygulanır; temel güvenlik başlıkları (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Content-Security-Policy-Report-Only`) tanımlıdır ve `public/assets/aistudio/` altındaki `.pdf` / `.md` belgeleri yayın paketinin dışında bırakılır.
+> `firebase.json`, `dist/` klasörünü yayınlar; bilinmeyen yollarda soft-404 oluşturmamak için catch-all SPA yönlendirmesi yerine özel `404.html` sayfasını HTTP 404 ile sunar. Hash'li üretim paketlerini `/build-assets/**` altında 1 yıllık `immutable` önbellekle, hash'siz statik logo/afiş dosyalarını ise `/assets/**` altında yeniden doğrulanabilir kısa önbellekle (`max-age=3600, must-revalidate`) sunar. `index.html`, `404.html`, `robots.txt` ve `sitemap.xml` için `no-cache` uygulanır; temel güvenlik başlıkları (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Content-Security-Policy-Report-Only`) tanımlıdır ve `public/assets/aistudio/` altındaki `.pdf` / `.md` belgeleri yayın paketinin dışında bırakılır.
 
 ---
 

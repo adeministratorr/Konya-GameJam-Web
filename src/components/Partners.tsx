@@ -56,7 +56,7 @@ export function Partners() {
     <section
       id="paydaslar"
       aria-labelledby="partners-heading"
-      className="relative overflow-hidden bg-[#FDF9ED] text-[#141426] pt-14 sm:pt-18 pb-0 border-b-4 border-[#141426]"
+      className="relative z-[40] overflow-hidden bg-[#FDF9ED] text-[#141426] pt-14 sm:pt-18 pb-0 border-b-4 border-[#141426]"
     >
       <div className="section-container">
         <div className="max-w-3xl">
