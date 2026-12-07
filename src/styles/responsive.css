@@ -51,19 +51,70 @@ section[id] {
 }
 
 .touch-pad-btn {
-  min-width: 56px;
-  min-height: 54px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+  transition: transform 60ms ease, box-shadow 60ms ease, background-color 80ms ease;
 }
 
-/* Compact handheld mode on short mobile landscape viewports */
-@media (max-height: 500px) and (orientation: landscape) {
-  .game-handheld-expanded .game-hud-strip {
+.game-handheld-expanded {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+}
+
+/* Dedicated landscape mobile handheld mode: full-height canvas + floating thumbstick & A/B buttons */
+@media (max-height: 540px) and (orientation: landscape) {
+  .game-handheld-expanded {
+    padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    overflow: hidden;
+  }
+
+  .game-handheld-expanded .game-hud-strip,
+  .game-handheld-expanded .game-objective-bar,
+  .game-handheld-expanded .game-interact-slot {
     display: none;
+  }
+
+  .game-handheld-expanded .game-canvas-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+  }
+
+  .game-handheld-expanded .game-touch-deck {
+    position: fixed;
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    margin-top: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .game-handheld-expanded .game-touch-deck > * {
+    pointer-events: auto;
+    opacity: 0.88;
+  }
+
+  .game-handheld-expanded .game-deck-caption {
+    display: none;
+  }
+
+  .game-handheld-expanded .game-landscape-interact {
+    display: inline-flex;
   }
 }
 
@@ -71,10 +122,5 @@ section[id] {
   .pixel-btn {
     padding: 10px 14px;
     font-size: 0.875rem;
-  }
-
-  .touch-pad-btn {
-    min-width: 52px;
-    min-height: 52px;
   }
 }

@@ -30,7 +30,11 @@ export interface AudioSettings {
   activeTrack: TrackId;
 }
 
-const STORAGE_KEY = 'genctek_gj26_audio_v1';
+const STORAGE_KEY = 'genctek_gj26_audio_v2';
+
+// Tiny valid 1-sample silent PCM WAV (base64) used solely to wake iOS Safari playback audio session on first tap
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 type Listener = (settings: AudioSettings) => void;
 
@@ -155,9 +159,14 @@ const TRACKS: Record<Exclude<TrackId, 'none'>, { tempoMs: number; steps: NoteSte
 
 class RetroAudioManager {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private silentHtmlAudio: HTMLAudioElement | null = null;
+  private htmlAudioPrimed = false;
+
   private muted = false;
-  private musicVolume = 0.2; // low default volume
-  private sfxVolume = 0.32;
+  // Balanced levels that are clear on small phone speakers without clipping
+  private musicVolume = 0.45;
+  private sfxVolume = 0.72;
   private unlocked = false;
 
   private siteDesiredTrack: TrackId = 'site_overworld';
@@ -174,8 +183,33 @@ class RetroAudioManager {
     this.loadPreferences();
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
+      // Automatic mobile gesture unlock on the very first touch, pointer, click, or key press anywhere
+      const gestureEvents: (keyof DocumentEventMap)[] = [
+        'touchstart',
+        'touchend',
+        'pointerdown',
+        'click',
+        'keydown',
+      ];
+      gestureEvents.forEach((evt) => {
+        document.addEventListener(evt, this.handleGlobalGesture, {
+          capture: true,
+          passive: true,
+        });
+      });
     }
   }
+
+  private handleGlobalGesture = (): void => {
+    if (this.muted) {
+      // Still prime context lazily so unmuting later is instantaneous
+      this.ensureContext();
+      return;
+    }
+    if (!this.unlocked || !this.ctx || this.ctx.state !== 'running') {
+      this.unlock();
+    }
+  };
 
   private loadPreferences(): void {
     try {
@@ -232,26 +266,121 @@ class RetroAudioManager {
     };
   }
 
+  private configureIosAudioSession(): void {
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession && nav.audioSession.type !== 'playback') {
+        nav.audioSession.type = 'playback';
+      }
+    } catch {
+      // Ignore on browsers without Navigator.audioSession
+    }
+  }
+
+  private primeHtmlAudioElement(): void {
+    if (this.htmlAudioPrimed || typeof Audio === 'undefined') return;
+    try {
+      if (!this.silentHtmlAudio) {
+        const el = new Audio(SILENT_WAV_DATA_URI);
+        el.setAttribute('playsinline', 'true');
+        el.preload = 'auto';
+        el.volume = 0.01;
+        this.silentHtmlAudio = el;
+      }
+      const playPromise = this.silentHtmlAudio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            this.htmlAudioPrimed = true;
+          })
+          .catch(() => {
+            // Will retry on next gesture
+          });
+      } else {
+        this.htmlAudioPrimed = true;
+      }
+    } catch {
+      // Ignore fallback failures
+    }
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+
+      // Master bus with gentle compressor for crisp, distortion-free mobile speaker output
+      const master = this.ctx.createGain();
+      master.gain.setValueAtTime(1.0, this.ctx.currentTime);
+      try {
+        const compressor = this.ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
+        compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+        compressor.ratio.setValueAtTime(6, this.ctx.currentTime);
+        compressor.attack.setValueAtTime(0.004, this.ctx.currentTime);
+        compressor.release.setValueAtTime(0.12, this.ctx.currentTime);
+        master.connect(compressor);
+        compressor.connect(this.ctx.destination);
+      } catch {
+        master.connect(this.ctx.destination);
+      }
+      this.masterGain = master;
+
+      this.ctx.onstatechange = () => {
+        if (this.ctx && this.ctx.state === 'running' && this.unlocked && !this.muted) {
+          this.syncMusicLoop();
+          this.notify();
+        }
+      };
     }
     return this.ctx;
   }
 
+  private getOutputNode(): AudioNode | null {
+    if (!this.ctx) return null;
+    return this.masterGain ?? this.ctx.destination;
+  }
+
   public unlock(): void {
+    this.configureIosAudioSession();
+    this.primeHtmlAudioElement();
+
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => undefined);
+
+    // Play a 1-sample silent buffer synchronously inside the user gesture (required by iOS WebKit)
+    try {
+      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.getOutputNode() ?? ctx.destination);
+      source.start(0);
+    } catch {
+      // Ignore if context cannot schedule yet
     }
+
+    // Handle both 'suspended' and iOS Safari's 'interrupted' state
+    if (ctx.state !== 'running') {
+      void ctx
+        .resume()
+        .then(() => {
+          this.unlocked = true;
+          this.syncMusicLoop();
+          this.notify();
+        })
+        .catch(() => undefined);
+    }
+
     if (!this.unlocked) {
       this.unlocked = true;
       this.syncMusicLoop();
       this.notify();
+    } else if (ctx.state === 'running') {
+      this.syncMusicLoop();
     }
   }
 
@@ -261,21 +390,26 @@ class RetroAudioManager {
     if (muted) {
       this.stopLoopOnly();
     } else {
+      this.unlock();
       this.syncMusicLoop();
     }
     this.notify();
   }
 
   public toggleMute(): void {
-    if (!this.unlocked) {
-      this.unlock();
+    if (this.muted) {
+      this.setMuted(false);
+    } else {
+      this.setMuted(true);
     }
-    this.setMuted(!this.muted);
   }
 
   public setMusicVolume(vol: number): void {
     this.musicVolume = Math.max(0, Math.min(1, vol));
     this.savePreferences();
+    if (this.musicVolume > 0.005 && !this.muted) {
+      this.unlock();
+    }
     this.syncMusicLoop();
     this.notify();
   }
@@ -347,9 +481,9 @@ class RetroAudioManager {
       }
       const step = trackDef.steps[this.stepIndex % trackDef.steps.length];
       this.stepIndex += 1;
-      const now = this.ctx.currentTime;
+      const now = this.ctx.currentTime + 0.01;
       const dur = (trackDef.tempoMs / 1000) * 0.85;
-      const vol = this.musicVolume * 0.16;
+      const vol = this.musicVolume * 0.28;
 
       if (step.lead !== null) {
         this.playTone(midiToFreq(step.lead), now, dur, 'square', vol * 0.65);
@@ -358,7 +492,11 @@ class RetroAudioManager {
         this.playTone(midiToFreq(step.bass), now, dur * 1.1, 'triangle', vol * 0.95);
       }
       if (step.perc) {
-        this.playNoise(now, step.perc === 'snare' ? 0.06 : 0.025, vol * (step.perc === 'snare' ? 0.45 : 0.2));
+        this.playNoise(
+          now,
+          step.perc === 'snare' ? 0.06 : 0.025,
+          vol * (step.perc === 'snare' ? 0.45 : 0.22)
+        );
       }
     };
 
@@ -375,8 +513,11 @@ class RetroAudioManager {
         void this.ctx.suspend().catch(() => undefined);
       }
     } else {
-      if (this.unlocked && !this.muted && this.ctx && this.ctx.state === 'suspended') {
-        void this.ctx.resume().catch(() => undefined);
+      if (this.unlocked && !this.muted && this.ctx && this.ctx.state !== 'running') {
+        void this.ctx
+          .resume()
+          .then(() => this.syncMusicLoop())
+          .catch(() => undefined);
       }
       this.syncMusicLoop();
     }
@@ -391,7 +532,8 @@ class RetroAudioManager {
     volume: number,
     endFreq?: number
   ): void {
-    if (!this.ctx) return;
+    const out = this.getOutputNode();
+    if (!this.ctx || !out) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;
@@ -405,13 +547,14 @@ class RetroAudioManager {
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(out);
     osc.start(startTime);
     osc.stop(startTime + duration + 0.02);
   }
 
   private playNoise(startTime: number, duration: number, volume: number): void {
-    if (!this.ctx) return;
+    const out = this.getOutputNode();
+    if (!this.ctx || !out) return;
     const sampleCount = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
     const buffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -431,20 +574,14 @@ class RetroAudioManager {
 
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(out);
     source.start(startTime);
     source.stop(startTime + duration + 0.01);
   }
 
-  public playSfx(sfx: SfxId): void {
-    if (!this.unlocked || this.muted || this.tabHidden || this.sfxVolume <= 0.005) return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => undefined);
-    }
-    const now = ctx.currentTime;
-    const v = this.sfxVolume * 0.24;
+  private renderSfx(ctx: AudioContext, sfx: SfxId): void {
+    const now = ctx.currentTime + 0.005;
+    const v = this.sfxVolume * 0.36;
 
     switch (sfx) {
       case 'start':
@@ -513,6 +650,29 @@ class RetroAudioManager {
         });
         break;
     }
+  }
+
+  public playSfx(sfx: SfxId): void {
+    if (this.muted || this.tabHidden || this.sfxVolume <= 0.005) return;
+    if (!this.unlocked) {
+      this.unlock();
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    if (ctx.state !== 'running') {
+      void ctx
+        .resume()
+        .then(() => {
+          if (!this.muted && !this.tabHidden && ctx.state === 'running') {
+            this.renderSfx(ctx, sfx);
+          }
+        })
+        .catch(() => undefined);
+      return;
+    }
+
+    this.renderSfx(ctx, sfx);
   }
 }
 

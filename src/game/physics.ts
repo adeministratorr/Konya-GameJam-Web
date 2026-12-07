@@ -40,8 +40,8 @@ const MAX_VX = 112;
 const JUMP_VY = -274; // Clears 3 tiles comfortably (~52px max height)
 const SUPER_JUMP_VY = -286;
 const STOMP_BOUNCE_VY = -195;
-const COYOTE_MAX = 0.105; // 105 ms
-const JUMP_BUFFER_MAX = 0.1; // 100 ms
+const COYOTE_MAX = 0.135; // 135 ms forgiving ledge grace for mobile thumbs
+const JUMP_BUFFER_MAX = 0.14; // 140 ms jump buffer for touch responsiveness
 
 export const NORMAL_PLAYER_H = 15;
 // Keep physical collision height at 15px (while sprite renders 20px tall visually)
