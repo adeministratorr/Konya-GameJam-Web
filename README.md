@@ -1,8 +1,103 @@
 # GençTEK Konya — Dijital Oyun Tasarımı Eğitimi ve Konya Game Jam 2026
 
-**WORLD 1-1 — KONYA** konseptiyle hazırlanmış, 8-bit NES döneminden ilham alan özgün piksel sanat web sitesi ve gerçek zamanlı oynanabilir Canvas 2D mini platform oyunu (*GENÇTEK: GAME JAM QUEST — THE 48-HOUR CHALLENGE*).
+**WORLD 1-1 — KONYA** konseptiyle hazırlanmış, 8-bit NES döneminden ilham alan özgün piksel sanat web sitesi ve tarayıcı içinde gerçek zamanlı oynanabilir Canvas 2D mini platform oyunu (*GENÇTEK: GAME JAM QUEST — THE 48-HOUR CHALLENGE*).
 
 > **Ana Slogan:** Bu kez oyunu oynayan değil, tasarlayan sen ol!
+>
+> **Canlı Yayın:** [https://konyagamejam.web.app](https://konyagamejam.web.app)
+
+---
+
+## Öne Çıkan Özellikler
+
+- **Retro 8-Bit Açılış ve CRT Deneyimi:** İlk açılışta `PRESS P TO START` ekranı, CRT tarama çizgisi (scanline) geçişi, sessiz mod ve doğrudan siteye geçiş seçenekleri; `prefers-reduced-motion` desteği.
+- **Gerçek Zamanlı Oynanabilir Mini Oyun (*GENÇTEK: GAME JAM QUEST*):**
+  - 4 bölümlü (`WORLD 1-1`, `WORLD 1-2`, `WORLD 1-3`, `FINAL WORLD`) 8-bit Canvas 2D platform deneyimi.
+  - Klavye (`A/D`, `←/→`, `Space/W/↑`, `E`, `P`, `R`, `Esc`) ve mobil çoklu dokunmatik kontrol desteği.
+  - Oyuncunun verdiği fikir ve tema kararlarının (`Gündüz/Gece × Bayrak/3 Yıldız`) final mikro oyuna yansıdığı dinamik oynanış.
+- **Web Audio API 8-Bit Ses Motoru:** Haricî ses dosyasına bağımlı kalmadan pulse/square, triangle ve noise kanallarıyla sentezlenen özgün müzik ve efektler, `localStorage` düzey kalıcılığı ve sekme gizlendiğinde otomatik duraklama.
+- **Tek Merkezden Doğrulanmış Etkinlik İçeriği:** Çevrim içi dijital oyun tasarımı eğitimleri, 18–20 Aralık 2026 (Mehmet Tuza Pakpen MTAL Pansiyonu) 48 saatlik Konya Game Jam kampı, kurumsal paydaşlar, müracaat süreci ve SSS.
+- **Erişilebilirlik ve Responsive Tasarım:** Klavye odak halkaları, atlama bağlantısı (*Ana içeriğe geç*), 360px mobil ve 1440px masaüstü uyumu.
+
+---
+
+## Teknoloji Yığını
+
+| Katman | Teknoloji |
+| :--- | :--- |
+| Arayüz | React 19, TypeScript |
+| Derleme & Geliştirme | Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`) |
+| Oyun & Görseller | HTML5 Canvas 2D, Özel Piksel SVG Bileşenleri |
+| Ses Sentezi | Web Audio API (`src/game/audio.ts`) |
+| Yayınlama (Hosting) | Firebase Hosting (`konyagamejam.web.app`) |
+
+---
+
+## Proje Yapısı
+
+```text
+.
+├── public/
+│   ├── assets/
+│   │   ├── aistudio/          # Kurumsal ve etkinlik görselleri (PNG)
+│   │   └── logos/             # Konya Game Jam resmî logosu
+│   └── robots.txt
+├── src/
+│   ├── components/            # Sayfa bölümleri, HUD, açılış ekranı, SSS ve piksel sanat bileşenleri
+│   ├── data/
+│   │   └── event.ts           # Tüm etkinlik verileri, tarihler, paydaşlar ve SSS kaynağı
+│   ├── game/                  # Canvas 2D oyun motoru, fizik, bölümler, ses ve durum yönetimi
+│   ├── styles/                # Tasarım token'ları, piksel stil kuralları ve responsive düzen
+│   ├── App.tsx
+│   └── main.tsx
+├── firebase.json              # Firebase Hosting yapılandırması (dist/, SPA rewrite, cache header'ları)
+├── .firebaserc                # Varsayılan Firebase projesi (konyagamejam)
+├── index.html
+├── package.json
+├── tsconfig.json
+└── vite.config.ts
+```
+
+---
+
+## Kurulum ve Çalıştırma
+
+Gereksinimler: **Node.js 20+** ve **npm**.
+
+```bash
+# Bağımlılıkları yükle
+npm install
+
+# Yerel geliştirme sunucusunu başlat (http://localhost:3000)
+npm run dev
+
+# TypeScript tip kontrolü
+npm run lint
+
+# Üretim derlemesi (dist/)
+npm run build
+
+# Üretim derlemesini yerel olarak önizle
+npm run preview
+```
+
+---
+
+## Firebase Hosting ile Yayınlama
+
+Proje [Firebase Hosting](https://firebase.google.com/docs/hosting) üzerinde `konyagamejam` projesi altında yayınlanacak şekilde yapılandırılmıştır (`firebase.json` ve `.firebaserc`).
+
+```bash
+# Firebase CLI ile oturum aç (ilk kurulumda)
+firebase login
+
+# Derle ve canlıya al
+npm run deploy
+```
+
+> `firebase.json`, `dist/` klasörünü yayınlar; SPA yönlendirmeleri için tüm yolları `/index.html` dosyasına yönlendirir, `/assets/**` altında uzun ömürlü önbellek başlıkları uygular ve `public/assets/aistudio/` altındaki kullanılmayan büyük kaynak dokümanları (`.pdf`, `.md`) yayın paketinin dışında bırakır.
+
+---
 
 ## Etkinlik Verilerini Düzenleme
 
@@ -14,6 +109,8 @@ Tüm etkinlik tarihleri, kontenjanlar, müracaat metni, kurumsal paydaşlar, log
   - Kurum logoları onaylı dosyalarla eklendiğinde `stakeholders.*.logoPath` alanlarına yerel yol (ör. `/assets/logos/...`) yazılabilir; `null` bırakıldığında okunabilir kurum adı gösterilir.
   - 18 Aralık 2026 kamp başlangıcına kalan tam takvim günü sayısı Türkiye saat dilimine (`Europe/Istanbul`) göre hesaplanır; açıklanmamış saat/dakika verisi uydurulmaz.
 
+---
+
 ## Özgün Varlık ve Font Envanteri
 
 | Varlık Türü | Kaynak / Yöntem | Lisans / Not |
@@ -23,18 +120,11 @@ Tüm etkinlik tarihleri, kontenjanlar, müracaat metni, kurumsal paydaşlar, log
 | Başlık & Piksel Yazı Tipi | Google Fonts — `Press Start 2P` + `Pixelify Sans` (`latin-ext`) | SIL Open Font License (OFL). Türkçe `İ/ı/Ş/ş/Ğ/ğ/Ç/ç/Ö/ö/Ü/ü` karakter desteği doğrulanmıştır. |
 | Gövde Yazı Tipi | Google Fonts — `IBM Plex Mono` (`latin-ext`) | SIL Open Font License (OFL). |
 
-## Çalıştırma ve Derleme
-
-```bash
-npm install
-npm run dev
-npm run build
-npm run lint
-```
+---
 
 ## Doğrulama ve Manuel Test Kontrol Listesi
 
-Üretim derlemesi (`npm run build`) ve TypeScript/lint kontrolü (`npm run lint`) derleme ortamında doğrulanmıştır. Aşağıdaki etkileşimli tarayıcı testlerinin canlı önizlemede manuel olarak doğrulanması önerilir:
+Üretim derlemesi (`npm run build`) ve TypeScript kontrolü (`npm run lint`) derleme ortamında doğrulanmıştır. Etkileşimli tarayıcı testleri için aşağıdaki akışların kontrol edilmesi önerilir:
 
 1. **Açılış Ekranı (`PRESS P TO START`)**: İlk açılışta CRT geçişi, `P` / `Enter` / dokunma ile tek seferlik başlangıç, `Sesi Kapat` ve `Doğrudan Siteye Geç` seçenekleri, URL hash ile doğrudan bölüm açılışında intro atlama, üst menü ve footer üzerinden `Açılışı Tekrar Oynat`.
 2. **Ses Yönetimi**: İlk kullanıcı etkileşiminden önce tam sessizlik; etkileşim sonrası düşük sesli 8-bit müzik + efektler; ses kapatma ve düzey ayarlarının `localStorage` kalıcılığı; oyun açıldığında site arka plan müziğinin oyun müziğine yol vermesi; sekme gizlendiğinde otomatik duraklama.

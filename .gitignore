@@ -2,7 +2,8 @@ node_modules/
 build/
 dist/
 coverage/
+.firebase/
 .DS_Store
 *.log
+firebase-debug*.log
 .env*
-!.env.example
