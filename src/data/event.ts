@@ -128,13 +128,13 @@ export const EVENT_DATA: EventData = {
   eventName: 'Dijital Oyun Tasarımı Eğitimi ve Konya Game Jam 2026',
   shortTitle: 'GAME JAM 2026',
   slogan: 'Bu kez oyunu oynayan değil, tasarlayan sen ol!',
-  creativeLine: '48 saat. Her takım kendi fikriyle kendi oyununu geliştirecek. Takımını Kur!',
+  creativeLine: 'Takımını Kur!',
   organizer: 'GençTEK Konya',
   trainingPartner: 'Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu',
   purpose:
     'Öğrencilerin dijital oyun tasarımı ve yazılım becerilerini geliştirmeleri, takım hâlinde çalışarak fikirlerini çalışan dijital oyunlara dönüştürmeleri ve üretim sürecini deneyimlemeleri.',
   promoSummary:
-    'GençTEK Konya olarak Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle çevrim içi dijital oyun tasarımı ve yazılım eğitimleri düzenliyoruz. Tüm GençTEK öğrencilerine açık eğitimlerin ardından 18–20 Aralık 2026 tarihlerinde Mehmet Tuza Pakpen MTAL Pansiyonunda 28 erkek öğrencinin katılımıyla 48 saatlik konaklamalı Konya Game Jam kampı gerçekleştirilecek.',
+    'GençTEK Konya olarak, Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle tüm GençTEK öğrencilerine açık çevrim içi dijital oyun tasarımı ve yazılım eğitimleri düzenliyoruz. Bu eğitimlerin ardından 18–20 Aralık 2026 tarihlerinde Mehmet Tuza Pakpen MTAL Pansiyonunda 28 erkek öğrencinin katılımıyla 48 saatlik konaklamalı Konya Game Jam kampını gerçekleştireceğiz. Kampta her takım kendi fikriyle özgün oyununu geliştirecek.',
   training: {
     title: 'Çevrim İçi Dijital Oyun Tasarımı ve Yazılım Eğitimleri',
     format: 'Çevrim içi eğitim ve mentörlük desteği',
