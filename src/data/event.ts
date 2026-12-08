@@ -134,7 +134,7 @@ export const EVENT_DATA: EventData = {
   purpose:
     'Öğrencilerin dijital oyun tasarımı ve yazılım becerilerini geliştirmeleri, takım hâlinde çalışarak fikirlerini çalışan dijital oyunlara dönüştürmeleri ve üretim sürecini deneyimlemeleri.',
   promoSummary:
-    'GençTEK Konya olarak, Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle tüm GençTEK öğrencilerine açık çevrim içi dijital oyun tasarımı ve yazılım eğitimleri düzenliyoruz. Bu eğitimlerin ardından 18–20 Aralık 2026 tarihlerinde Mehmet Tuza Pakpen MTAL Pansiyonunda 28 erkek öğrencinin katılımıyla 48 saatlik konaklamalı Konya Game Jam kampını gerçekleştireceğiz. Kampta her takım kendi fikriyle özgün oyununu geliştirecek.',
+    'GençTEK Konya olarak, Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle tüm GençTEK öğrencilerine açık çevrim içi dijital oyun tasarımı ve yazılım eğitimleri düzenliyoruz. Bu eğitimlerin ardından 18–20 Aralık 2026 tarihlerinde Mehmet Tuza Pakpen MTAL Pansiyonunda 30 erkek öğrencinin katılımıyla 48 saatlik konaklamalı Konya Game Jam kampını gerçekleştireceğiz. Kampta her takım kendi fikriyle özgün oyununu geliştirecek.',
   training: {
     title: 'Çevrim İçi Dijital Oyun Tasarımı ve Yazılım Eğitimleri',
     format: 'Çevrim içi eğitim ve mentörlük desteği',
@@ -190,8 +190,8 @@ export const EVENT_DATA: EventData = {
     format: 'Yüz yüze, konaklamalı kamp',
     venue: 'Mehmet Tuza Pakpen Mesleki ve Teknik Anadolu Lisesi (MTAL) Pansiyonu',
     venueShort: 'Mehmet Tuza Pakpen MTAL Pansiyonu',
-    quotaCount: 28,
-    quotaText: '28 erkek öğrenci',
+    quotaCount: 30,
+    quotaText: '30 erkek öğrenci',
     hourlySchedule: null,
     scheduleNote:
       'Ayrıntılı saatlik kamp programı ve katılımcı seçim ölçütleri henüz paylaşılmamıştır. Ayrıntılar duyurulacaktır.',
@@ -216,7 +216,7 @@ export const EVENT_DATA: EventData = {
     officialStatement:
       'Müracaatlar öğrencilerin kendi okullarındaki GençTEK danışman öğretmenlerine yapılacaktır.',
     subStatement:
-      'Çevrim içi eğitimler tüm GençTEK öğrencilerine açıktır. 48 saatlik konaklamalı kampın kontenjanı 28 erkek öğrencidir.',
+      'Çevrim içi eğitimler tüm GençTEK öğrencilerine açıktır. 48 saatlik konaklamalı kampın kontenjanı 30 erkek öğrencidir.',
     guidanceNote:
       'Bu adımlar bilgilendirme ve yönlendirme amaçlıdır; seçim, kabul veya kayıt garantisi oluşturmaz. Bu site üzerinden başvuru formu veya kişisel veri toplanmamaktadır.',
     steps: [
@@ -354,7 +354,7 @@ export const EVENT_DATA: EventData = {
       id: 'game-jam',
       code: 'GAME JAM',
       title: 'Konya Game Jam',
-      subtitle: '18–20 Aralık 2026 · 48 Saat · 28 Erkek Öğrenci',
+      subtitle: '18–20 Aralık 2026 · 48 Saat · 30 Erkek Öğrenci',
       href: '#game-jam',
       cartridgeStage: 2,
       cartridgeLabel: 'KOD & TASARIM',
@@ -400,7 +400,7 @@ export const EVENT_DATA: EventData = {
       id: 'faq-quota',
       question: 'Kamp kontenjanı nedir?',
       answer:
-        '48 saatlik konaklamalı Konya Game Jam kampının kontenjanı 28 erkek öğrencidir. Bu kontenjan yalnızca yüz yüze kamp içindir; çevrim içi eğitimlerde kontenjan sınırı yoktur.',
+        '48 saatlik konaklamalı Konya Game Jam kampının kontenjanı 30 erkek öğrencidir. Bu kontenjan yalnızca yüz yüze kamp içindir; çevrim içi eğitimlerde kontenjan sınırı yoktur.',
     },
     {
       id: 'faq-training-how',

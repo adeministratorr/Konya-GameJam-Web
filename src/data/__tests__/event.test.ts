@@ -25,8 +25,8 @@ describe('EVENT_DATA immutable rules & single source of truth (T12)', () => {
     expect(EVENT_DATA.camp.startDateIso).toBe('2026-12-18');
     expect(EVENT_DATA.camp.endDateIso).toBe('2026-12-20');
     expect(EVENT_DATA.camp.durationHours).toBe(48);
-    expect(EVENT_DATA.camp.quotaCount).toBe(28);
-    expect(EVENT_DATA.camp.quotaText).toBe('28 erkek öğrenci');
+    expect(EVENT_DATA.camp.quotaCount).toBe(30);
+    expect(EVENT_DATA.camp.quotaText).toBe('30 erkek öğrenci');
     expect(EVENT_DATA.camp.venueShort).toBe('Mehmet Tuza Pakpen MTAL Pansiyonu');
     expect(EVENT_DATA.camp.hourlySchedule).toBeNull();
   });

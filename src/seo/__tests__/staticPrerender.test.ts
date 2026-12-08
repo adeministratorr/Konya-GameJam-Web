@@ -17,7 +17,7 @@ describe('Static HTML prerender & Schema.org JSON-LD (TECH-07 / T13)', () => {
     expect(campEvent?.startDate).toBe('2026-12-18');
     expect(campEvent?.endDate).toBe('2026-12-20');
     expect(String(campEvent?.startDate)).not.toContain('T00:00');
-    expect(campEvent?.maximumAttendeeCapacity).toBe(28);
+    expect(campEvent?.maximumAttendeeCapacity).toBe(30);
     expect(campEvent?.url).toBe(CANONICAL_URL);
 
     const course = parsed['@graph'].find((n) => n['@type'] === 'Course');

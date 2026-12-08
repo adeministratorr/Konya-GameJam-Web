@@ -163,7 +163,7 @@ export function IntroScreen({
       >
         {/* Top NES Static HUD */}
         <div className="w-full bg-[#141426]/95 border-b-4 border-[#141426] px-3 py-2.5 sm:px-8 sm:py-3">
-          <div className="mx-auto grid max-w-5xl grid-cols-4 gap-2 text-[9px] sm:text-xs font-hud tracking-wider text-[#FFF1C1]">
+          <div className="mx-auto grid max-w-5xl grid-cols-[1fr_0.75fr_0.65fr_1.6fr] sm:grid-cols-4 gap-2 text-[8px] sm:text-xs font-hud tracking-wider text-[#FFF1C1]">
             <div>
               <span className="block text-[#89A7FF]">GENÇTEK</span>
               <span className="text-white">KONYA</span>
@@ -177,8 +177,8 @@ export function IntroScreen({
               <span className="text-white">48H</span>
             </div>
             <div className="text-right">
-              <span className="block text-[#89A7FF]">TARİH</span>
-              <span className="text-white">DEC 2026</span>
+              <span className="block text-[#89A7FF]">DATE</span>
+              <span className="text-white whitespace-nowrap">18 - 20 DEC 2026</span>
             </div>
           </div>
         </div>
