@@ -68,7 +68,12 @@ export interface EventData {
     eligibility: string;
     quotaLabel: string;
     dates: string | null;
+    hours: string | null;
+    startDateIso: string | null;
+    endDateIso: string | null;
     platform: string | null;
+    meetingUrl: string | null;
+    qrCodePath: string | null;
     announcementFallback: string;
     themesNote: string;
     themes: LearningTheme[];
@@ -134,15 +139,20 @@ export const EVENT_DATA: EventData = {
   purpose:
     'Öğrencilerin dijital oyun tasarımı ve yazılım becerilerini geliştirmeleri, takım hâlinde çalışarak fikirlerini çalışan dijital oyunlara dönüştürmeleri ve üretim sürecini deneyimlemeleri.',
   promoSummary:
-    'GençTEK Konya olarak, Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle tüm GençTEK öğrencilerine açık çevrim içi dijital oyun tasarımı ve yazılım eğitimleri düzenliyoruz. Bu eğitimlerin ardından 18–20 Aralık 2026 tarihlerinde Mehmet Tuza Pakpen MTAL Pansiyonunda 30 erkek öğrencinin katılımıyla 48 saatlik konaklamalı Konya Game Jam kampını gerçekleştireceğiz. Kampta her takım kendi fikriyle özgün oyununu geliştirecek.',
+    'GençTEK Konya olarak, Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle 9–13 Aralık 2026 (19:30–22:30) tarihlerinde tüm GençTEK öğrencilerine açık çevrim içi dijital oyun tasarımı ve yazılım eğitimleri düzenliyoruz. Bu eğitimlerin ardından 18–20 Aralık 2026 tarihlerinde Mehmet Tuza Pakpen MTAL Pansiyonunda 30 erkek öğrencinin katılımıyla 48 saatlik konaklamalı Konya Game Jam kampını gerçekleştireceğiz. Kampta her takım kendi fikriyle özgün oyununu geliştirecek.',
   training: {
     title: 'Çevrim İçi Dijital Oyun Tasarımı ve Yazılım Eğitimleri',
     format: 'Çevrim içi eğitim ve mentörlük desteği',
     provider: 'Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu',
     eligibility: 'Tüm GençTEK öğrencilerine açık',
     quotaLabel: 'Kontenjan sınırı yok',
-    dates: null,
-    platform: null,
+    dates: '9–13 Aralık 2026 (Çarşamba–Pazar)',
+    hours: '19:30–22:30',
+    startDateIso: '2026-12-09',
+    endDateIso: '2026-12-13',
+    platform: 'Microsoft Teams',
+    meetingUrl: 'https://teams.live.com/meet/937905954028?p=jD2JUPpRRizwNEMczK',
+    qrCodePath: '/assets/aistudio/image_624edf62.png',
     announcementFallback: 'Ayrıntılar duyurulacaktır',
     themesNote:
       'Aşağıdaki başlıklar ilan edilmiş kesin müfredat değil, eğitim sürecinde ele alınması öngörülen genel öğrenme temalarıdır.',
@@ -345,7 +355,7 @@ export const EVENT_DATA: EventData = {
       id: 'training',
       code: 'TRAINING',
       title: 'Çevrim İçi Eğitim',
-      subtitle: 'Tüm GençTEK öğrencilerine açık · Kontenjan sınırı yok',
+      subtitle: '9–13 Aralık 2026 · 19:30–22:30 · Microsoft Teams · Herkese açık',
       href: '#training',
       cartridgeStage: 1,
       cartridgeLabel: 'FİKİR YÜKLENİYOR',
@@ -406,7 +416,7 @@ export const EVENT_DATA: EventData = {
       id: 'faq-training-how',
       question: 'Eğitim nasıl ve kim tarafından verilecek?',
       answer:
-        'Eğitimler çevrim içi olarak Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle verilecektir. Eğitim tarihleri, saatleri ve çevrim içi platform bilgisi henüz açıklanmamıştır; ayrıntılar duyurulacaktır.',
+        'Eğitimler 9–13 Aralık 2026 (Çarşamba–Pazar) tarihlerinde 19:30–22:30 saatleri arasında Microsoft Teams üzerinden, Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle çevrim içi olarak verilecektir. Toplantı katılım bağlantısı ve QR kodu Çevrim İçi Eğitim bölümünde yer almaktadır.',
     },
     {
       id: 'faq-apply',

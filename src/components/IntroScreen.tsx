@@ -216,6 +216,35 @@ export function IntroScreen({
             </p>
           </div>
 
+          {/* Online Training & Direct Teams Strip */}
+          {EVENT_DATA.training.dates && (
+            <div
+              aria-label="Çevrim içi eğitim bilgileri"
+              className="mt-3.5 w-full max-w-xl bg-[#141426] border-4 border-[#43A047] shadow-[4px_4px_0_#141426] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-left"
+            >
+              <div className="min-w-0">
+                <p className="font-hud text-[9px] sm:text-[10px] text-[#7CE881]">
+                  ÇEVRİM İÇİ EĞİTİM · {(EVENT_DATA.training.platform ?? 'CANLI').toUpperCase()}
+                </p>
+                <p className="mt-1 font-pixel text-sm sm:text-base font-bold text-[#FFF1C1] tabular-nums">
+                  {EVENT_DATA.training.dates}
+                  {EVENT_DATA.training.hours ? ` · ${EVENT_DATA.training.hours}` : ''}
+                </p>
+              </div>
+              {EVENT_DATA.training.meetingUrl && (
+                <a
+                  href={EVENT_DATA.training.meetingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-intro-action="secondary"
+                  className="pixel-btn bg-[#256829] hover:bg-[#2E7D32] text-white text-xs sm:text-sm whitespace-nowrap shrink-0"
+                >
+                  TEAMS İLE KATIL
+                </a>
+              )}
+            </div>
+          )}
+
           {/* Primary Start Action */}
           <div className="mt-4 sm:mt-5 flex flex-col items-center gap-2.5 w-full max-w-md">
             <button

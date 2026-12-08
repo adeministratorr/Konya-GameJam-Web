@@ -11,7 +11,7 @@ import {
 import { PixelPipeSprout, RoamingParade } from './RoamingSprites';
 
 const BLOCK_TIPS = [
-  `${EVENT_DATA.training.title}: ${EVENT_DATA.training.eligibility} · ${EVENT_DATA.training.quotaLabel}.`,
+  `${EVENT_DATA.training.title}: ${EVENT_DATA.training.dates ?? EVENT_DATA.training.announcementFallback}${EVENT_DATA.training.hours ? ` · ${EVENT_DATA.training.hours}` : ''}${EVENT_DATA.training.platform ? ` (${EVENT_DATA.training.platform})` : ''} · ${EVENT_DATA.training.eligibility}.`,
   `${EVENT_DATA.camp.title}: ${EVENT_DATA.camp.dateRangeText} (${EVENT_DATA.camp.daysOfWeek}) · ${EVENT_DATA.camp.durationText}.`,
   `Kamp yeri: ${EVENT_DATA.camp.venueShort} · Kontenjan: ${EVENT_DATA.camp.quotaText}.`,
   EVENT_DATA.application.officialStatement,
@@ -119,7 +119,48 @@ export function EventHero() {
         <PixelCloud className="hidden md:block w-28 h-14 animate-cloud-drift" />
       </div>
 
-      <div className="section-container relative z-10 pt-10 pb-10 sm:pt-14 sm:pb-12">
+      <div className="section-container relative z-10 pt-8 pb-10 sm:pt-10 sm:pb-12">
+        {/* Top Online Training Announcement & Direct Teams Strip */}
+        {EVENT_DATA.training.dates && (
+          <div
+            aria-label="Çevrim içi eğitim duyurusu"
+            className="mb-6 sm:mb-8 pixel-box bg-[#FFF1C1] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+              <span className="font-hud text-[10px] bg-[#256829] text-white px-2.5 py-1.5 border-2 border-[#141426] self-start sm:self-center whitespace-nowrap shrink-0">
+                ÇEVRİM İÇİ EĞİTİM
+              </span>
+              <p className="font-body text-xs sm:text-sm text-[#141426] leading-snug">
+                <strong className="font-bold tabular-nums">
+                  {EVENT_DATA.training.dates}
+                  {EVENT_DATA.training.hours ? ` · ${EVENT_DATA.training.hours}` : ''}
+                </strong>{' '}
+                <span className="text-[#393B57]">
+                  ({EVENT_DATA.training.platform ?? 'Çevrim İçi'} · {EVENT_DATA.training.eligibility})
+                </span>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {EVENT_DATA.training.meetingUrl && (
+                <a
+                  href={EVENT_DATA.training.meetingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pixel-btn bg-[#256829] hover:bg-[#2E7D32] text-white text-xs sm:text-sm whitespace-nowrap shrink-0"
+                >
+                  TEAMS İLE KATIL
+                </a>
+              )}
+              <a
+                href="#training"
+                className="inline-flex items-center justify-center min-h-[44px] px-3 font-pixel text-xs sm:text-sm font-bold text-[#141426] bg-white border-2 border-[#141426] hover:bg-[#E8F1FF] whitespace-nowrap shrink-0"
+              >
+                QR KOD &amp; DETAY
+              </a>
+            </div>
+          </div>
+        )}
+
         {/* Main Two-Column Hero Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Left Content Column */}
@@ -323,11 +364,22 @@ export function EventHero() {
 
           <div className="pixel-box bg-[#FFF1C1] p-4">
             <p className="font-hud text-[10px] text-[#256829]">ÇEVRİM İÇİ EĞİTİM</p>
-            <p className="mt-1.5 font-pixel text-xl font-bold text-[#141426]">
-              Herkese Açık
+            <p className="mt-1.5 font-pixel text-xl font-bold text-[#141426] tabular-nums">
+              {EVENT_DATA.training.dates ? '9–13 Aralık 2026' : 'Herkese Açık'}
             </p>
-            <p className="mt-1 font-body text-xs text-[#393B57]">
-              {EVENT_DATA.training.eligibility} · {EVENT_DATA.training.quotaLabel}
+            <p className="mt-1 font-body text-xs text-[#393B57] tabular-nums">
+              {EVENT_DATA.training.hours && EVENT_DATA.training.platform
+                ? `${EVENT_DATA.training.hours} · ${EVENT_DATA.training.platform}`
+                : `${EVENT_DATA.training.eligibility} · ${EVENT_DATA.training.quotaLabel}`}
+            </p>
+            <p className="mt-1 font-body text-[11px] text-[#393B57]">
+              Herkese açık ·{' '}
+              <a
+                href="#training"
+                className="font-semibold text-[#256829] underline underline-offset-2 hover:text-[#141426]"
+              >
+                Katılım ve QR
+              </a>
             </p>
           </div>
         </div>

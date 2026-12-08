@@ -20,9 +20,21 @@ describe('Static HTML prerender & Schema.org JSON-LD (TECH-07 / T13)', () => {
     expect(campEvent?.maximumAttendeeCapacity).toBe(30);
     expect(campEvent?.url).toBe(CANONICAL_URL);
 
-    const course = parsed['@graph'].find((n) => n['@type'] === 'Course');
+    const course = parsed['@graph'].find((n) => n['@type'] === 'Course') as
+      | (Record<string, unknown> & {
+          hasCourseInstance?: {
+            startDate?: string;
+            endDate?: string;
+            location?: { url?: string; name?: string };
+          };
+        })
+      | undefined;
     expect(course).toBeDefined();
     expect(course?.courseMode).toBe('online');
+    expect(course?.url).toBe(EVENT_DATA.training.meetingUrl);
+    expect(course?.hasCourseInstance?.startDate).toBe('2026-12-09');
+    expect(course?.hasCourseInstance?.endDate).toBe('2026-12-13');
+    expect(course?.hasCourseInstance?.location?.url).toBe(EVENT_DATA.training.meetingUrl);
 
     const faqPage = parsed['@graph'].find((n) => n['@type'] === 'FAQPage');
     expect(faqPage).toBeDefined();
@@ -36,6 +48,10 @@ describe('Static HTML prerender & Schema.org JSON-LD (TECH-07 / T13)', () => {
     expect(html).toContain(EVENT_DATA.camp.quotaText);
     expect(html).toContain(EVENT_DATA.training.eligibility);
     expect(html).toContain(EVENT_DATA.training.quotaLabel);
+    expect(html).toContain(EVENT_DATA.training.dates ?? '');
+    expect(html).toContain(EVENT_DATA.training.hours ?? '');
+    expect(html).toContain(EVENT_DATA.training.platform ?? '');
+    expect(html).toContain(EVENT_DATA.training.meetingUrl ?? '');
     expect(html).toContain(EVENT_DATA.application.officialStatement);
 
     // No intro overlay, no personal-data collection forms

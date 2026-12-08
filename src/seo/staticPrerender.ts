@@ -47,8 +47,28 @@ export function buildStructuredDataJsonLd(): string {
       {
         '@type': 'Course',
         name: EVENT_DATA.training.title,
-        description: `${EVENT_DATA.training.eligibility}. ${EVENT_DATA.training.quotaLabel}. ${EVENT_DATA.training.format}.`,
+        description: `${EVENT_DATA.training.eligibility}. ${EVENT_DATA.training.quotaLabel}. ${EVENT_DATA.training.format}.${EVENT_DATA.training.dates ? ` ${EVENT_DATA.training.dates}` : ''}${EVENT_DATA.training.hours ? ` ${EVENT_DATA.training.hours}.` : ''}`,
         courseMode: 'online',
+        ...(EVENT_DATA.training.meetingUrl ? { url: EVENT_DATA.training.meetingUrl } : {}),
+        ...(EVENT_DATA.training.startDateIso && EVENT_DATA.training.endDateIso
+          ? {
+              hasCourseInstance: {
+                '@type': 'CourseInstance',
+                courseMode: 'online',
+                startDate: EVENT_DATA.training.startDateIso,
+                endDate: EVENT_DATA.training.endDateIso,
+                ...(EVENT_DATA.training.meetingUrl
+                  ? {
+                      location: {
+                        '@type': 'VirtualLocation',
+                        name: EVENT_DATA.training.platform ?? 'Çevrim İçi',
+                        url: EVENT_DATA.training.meetingUrl,
+                      },
+                    }
+                  : {}),
+              },
+            }
+          : {}),
         provider: {
           '@type': 'Organization',
           name: EVENT_DATA.training.provider,
@@ -127,7 +147,16 @@ export function buildStaticFallbackHtml(): string {
         <section id="training">
           <h2>${escapeHtml(EVENT_DATA.training.title)}</h2>
           <p>${escapeHtml(EVENT_DATA.training.provider)} · ${escapeHtml(EVENT_DATA.training.eligibility)} · ${escapeHtml(EVENT_DATA.training.quotaLabel)}.</p>
-          <p>Eğitim tarih/saat ve çevrim içi platform bilgisi: ${escapeHtml(EVENT_DATA.training.announcementFallback)}.</p>
+          <ul>
+            <li>Tarih: ${escapeHtml(EVENT_DATA.training.dates ?? EVENT_DATA.training.announcementFallback)}</li>
+            <li>Saat: ${escapeHtml(EVENT_DATA.training.hours ?? EVENT_DATA.training.announcementFallback)}</li>
+            <li>Platform: ${escapeHtml(EVENT_DATA.training.platform ?? EVENT_DATA.training.announcementFallback)}</li>
+          </ul>
+          ${
+            EVENT_DATA.training.meetingUrl
+              ? `<p><a href="${escapeHtml(EVENT_DATA.training.meetingUrl)}" target="_blank" rel="noopener noreferrer" class="text-[#FFD34E] underline">Microsoft Teams Oturumuna Katıl</a></p>`
+              : ''
+          }
         </section>
         <section id="game-jam">
           <h2>${escapeHtml(EVENT_DATA.camp.title)}</h2>

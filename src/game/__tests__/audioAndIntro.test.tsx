@@ -142,9 +142,12 @@ describe('IntroScreen audio intents, duplicate trigger guard & cleanup (TECH-03 
       />
     );
 
-    const buttons = screen.getAllByRole('button');
-    const first = buttons[0];
-    const last = buttons[buttons.length - 1];
+    const dialog = screen.getByRole('dialog');
+    const focusables = Array.from(
+      dialog.querySelectorAll<HTMLElement>('button:not([disabled]), [href]')
+    );
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
 
     last.focus();
     fireEvent.keyDown(window, { key: 'Tab' });
