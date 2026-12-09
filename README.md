@@ -39,6 +39,8 @@
 ```text
 .
 ├── .github/workflows/ci.yml   # GitHub Actions doğrulama hattı (lint + test + build + SEO)
+├── docs/
+│   └── PROMPTS.md             # Geliştirme ve denetim sürecinde kullanılan kullanıcı promptları arşivi
 ├── public/
 │   ├── assets/
 │   │   ├── aistudio/          # Onaylı kurumsal logolar, etkinlik afişleri ve Teams QR kodu (PNG)
@@ -168,3 +170,10 @@ Aşağıdaki görsel, çoklu dokunmatik ve tarayıcıya bağlı akışlar gerçe
    - `FINAL WORLD`: 4 modül tamamlanmadan açılmaması; 4 kombinasyonun (`Gündüz/Gece × Bayrak/3 Yıldız`) gerçek oynanabilir mikro oyunda doğrulanması; 0 canda `GAME OVER` açılıp `GAME READY` gösterilmemesi.
 5. **Oyundan Çıkış & Kaydırma**: `Esc` veya `Oyundan Çık` ile normal sayfa kaydırması ve klavye davranışına temiz dönüş.
 6. **Responsive & Veri Tutarlılığı**: 360px mobil ve 1440px masaüstünde sıfır yatay taşma; tüm müracaat noktalarının (hero, menü, kamp kartı, SSS, oyun sonuç ekranı, footer) aynı okul GençTEK danışman öğretmeni bilgisini göstermesi.
+
+---
+
+## Geliştirme Prompt Arşivi
+
+Projenin denetim, hata düzeltme, oyun genişletme ve içerik güncelleme süreçlerinde kullanılan tüm kullanıcı promptları, netleştirme kararları ve ilgili denetim belgeleri [`docs/PROMPTS.md`](docs/PROMPTS.md) dosyasında kronolojik olarak belgelenmiştir.
+
