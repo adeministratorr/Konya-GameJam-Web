@@ -151,8 +151,8 @@ export const EVENT_DATA: EventData = {
     startDateIso: '2026-12-09',
     endDateIso: '2026-12-13',
     platform: 'Microsoft Teams',
-    meetingUrl: 'https://teams.live.com/meet/937905954028?p=jD2JUPpRRizwNEMczK',
-    qrCodePath: '/assets/aistudio/image_624edf62.png',
+    meetingUrl: 'https://meb.ai/7bLHFH',
+    qrCodePath: '/assets/aistudio/image_d5a77e20.png',
     announcementFallback: 'Ayrıntılar duyurulacaktır',
     themesNote:
       'Aşağıdaki başlıklar ilan edilmiş kesin müfredat değil, eğitim sürecinde ele alınması öngörülen genel öğrenme temalarıdır.',

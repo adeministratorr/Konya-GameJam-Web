@@ -20,7 +20,7 @@ describe('TrainingWorld online training schedule, Microsoft Teams CTA, copy acti
     const qrImg = screen.getByRole('img', {
       name: /GençTEK Konya Çevrim İçi Eğitim Microsoft Teams QR Kodu/i,
     });
-    expect(qrImg).toHaveAttribute('src', '/assets/aistudio/image_624edf62.png');
+    expect(qrImg).toHaveAttribute('src', '/assets/aistudio/image_d5a77e20.png');
     expect(qrImg).toHaveAttribute('referrerpolicy', 'no-referrer');
   });
 
