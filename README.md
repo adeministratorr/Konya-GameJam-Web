@@ -40,7 +40,7 @@
 .
 ├── .github/workflows/ci.yml   # GitHub Actions doğrulama hattı (lint + test + build + SEO)
 ├── docs/
-│   └── PROMPTS.md             # Geliştirme ve denetim sürecinde kullanılan kullanıcı promptları arşivi
+│   └── PROMPTS.md             # AI Studio ile 0'dan site yapım rehberi ve ana promptlar
 ├── public/
 │   ├── assets/
 │   │   ├── aistudio/          # Onaylı kurumsal logolar, etkinlik afişleri ve Teams QR kodu (PNG)
@@ -173,7 +173,7 @@ Aşağıdaki görsel, çoklu dokunmatik ve tarayıcıya bağlı akışlar gerçe
 
 ---
 
-## Geliştirme Prompt Arşivi
+## AI Studio ile Sıfırdan Yapım Rehberi ve Promptlar
 
-Projenin denetim, hata düzeltme, oyun genişletme ve içerik güncelleme süreçlerinde kullanılan tüm kullanıcı promptları, netleştirme kararları ve ilgili denetim belgeleri [`docs/PROMPTS.md`](docs/PROMPTS.md) dosyasında kronolojik olarak belgelenmiştir.
+Öğrenci ve öğretmenlerin bu depodaki referans belgeleri ve görselleri kullanarak Google AI Studio'da bu siteyi ve mini oyunu **0'dan adım adım** nasıl oluşturabilecekleri, birleştirilmiş başlangıç promptu ve ana v3/v4 geliştirme promptlarıyla birlikte [`docs/PROMPTS.md`](docs/PROMPTS.md) dosyasında anlatılmıştır.
 
