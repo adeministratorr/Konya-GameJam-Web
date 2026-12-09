@@ -10,14 +10,14 @@
 
 ## Öne Çıkan Özellikler
 
-- **Retro 8-Bit Açılış ve CRT Deneyimi:** İlk açılışta `PRESS P TO START` ekranı, CRT tarama çizgisi (scanline) geçişi, sessiz mod ve doğrudan siteye geçiş seçenekleri; `prefers-reduced-motion` desteği.
+- **Retro 8-Bit Açılış ve CRT Deneyimi:** İlk açılışta `PRESS P TO START` ekranı, CRT tarama çizgisi (scanline) geçişi, `Sesli Başlat`, `Sessiz Başlat` ve `Doğrudan Siteye Geç` seçenekleri; `prefers-reduced-motion` desteği.
 - **Gerçek Zamanlı Oynanabilir Mini Oyun (*GENÇTEK: GAME JAM QUEST*):**
   - 4 bölümlü (`WORLD 1-1`, `WORLD 1-2`, `WORLD 1-3`, `FINAL WORLD`) 8-bit Canvas 2D platform deneyimi.
-  - Klavye (`A/D`, `←/→`, `Space/W/↑`, `E`, `P`, `R`, `Esc`) ve mobil çoklu dokunmatik kontrol desteği.
-  - Oyuncunun verdiği fikir ve tema kararlarının (`Gündüz/Gece × Bayrak/3 Yıldız`) final mikro oyuna yansıdığı dinamik oynanış.
-- **Web Audio API 8-Bit Ses Motoru:** Haricî ses dosyasına bağımlı kalmadan pulse/square, triangle ve noise kanallarıyla sentezlenen özgün müzik ve efektler, `localStorage` düzey kalıcılığı ve sekme gizlendiğinde otomatik duraklama.
-- **Tek Merkezden Doğrulanmış Etkinlik İçeriği:** Çevrim içi dijital oyun tasarımı eğitimleri, 18–20 Aralık 2026 (Mehmet Tuza Pakpen MTAL Pansiyonu) 48 saatlik Konya Game Jam kampı, kurumsal paydaşlar, müracaat süreci ve SSS.
-- **Erişilebilirlik ve Responsive Tasarım:** Klavye odak halkaları, atlama bağlantısı (*Ana içeriğe geç*), 360px mobil ve 1440px masaüstü uyumu.
+  - Klavye (`A/D`, `←/→`, `Space/W/↑`, `E`, `P`, `R`, `Esc`) ve mobil çoklu dokunmatik joystick/ped kontrol desteği (dokunsal geri bildirim dahil).
+  - Oyuncunun verdiği fikir, tema ve rota kararlarının final mikro oyuna yansıdığı dinamik oynanış.
+- **Web Audio API 8-Bit Ses Motoru:** Haricî ses dosyasına bağımlı kalmadan pulse/square, triangle ve noise kanallarıyla sentezlenen özgün müzik ve efektler, `localStorage` düzey kalıcılığı, iOS ses oturumu hazırlığı ve sekme gizlendiğinde otomatik duraklama.
+- **Tek Merkezden Doğrulanmış Etkinlik İçeriği:** 9–13 Aralık 2026 (19:30–22:30, Microsoft Teams) çevrim içi dijital oyun tasarımı eğitimleri, 18–20 Aralık 2026 (Mehmet Tuza Pakpen MTAL Pansiyonu, 30 erkek öğrenci) 48 saatlik Konya Game Jam kampı, kurumsal paydaşlar, müracaat süreci ve SSS.
+- **Statik SEO & Erişilebilirlik:** Build aşamasında `dist/index.html` içine enjekte edilen semantik HTML fallback ve Schema.org JSON-LD (`Event`, `Course`, `FAQPage`), klavye odak halkaları, atlama bağlantısı (*Ana içeriğe geç*), 360px mobil ve 1440px masaüstü uyumu.
 
 ---
 
@@ -25,11 +25,12 @@
 
 | Katman | Teknoloji |
 | :--- | :--- |
-| Arayüz | React 19, TypeScript |
-| Derleme & Geliştirme | Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`) |
+| Arayüz | React 19, TypeScript 7 |
+| Derleme & Stil | Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`) |
 | Oyun & Görseller | HTML5 Canvas 2D, Özel Piksel SVG Bileşenleri |
 | Ses Sentezi | Web Audio API (`src/game/audio.ts`) |
-| Yayınlama (Hosting) | Firebase Hosting (`konyagamejam.web.app`) |
+| Test & Statik Analiz | Vitest 5, Testing Library, jsdom, Oxlint |
+| CI & Yayınlama | GitHub Actions (`CI Verify`), Firebase Hosting (`konyagamejam.web.app`) |
 
 ---
 
@@ -37,28 +38,29 @@
 
 ```text
 .
+├── .github/workflows/ci.yml   # GitHub Actions doğrulama hattı (lint + test + build + SEO)
 ├── public/
 │   ├── assets/
-│   │   ├── aistudio/          # Kurumsal ve etkinlik görselleri (PNG)
+│   │   ├── aistudio/          # Onaylı kurumsal logolar, etkinlik afişleri ve Teams QR kodu (PNG)
 │   │   └── logos/             # Konya Game Jam resmî logosu
+│   ├── 404.html               # Bilinmeyen yollar için özel 404 sayfası
 │   ├── robots.txt
 │   └── sitemap.xml            # Kanonik kök URL site haritası
 ├── src/
-│   ├── components/            # Sayfa bölümleri, HUD, açılış ekranı, lazy oyun sarmalayıcı (GameSection), SSS
-│   ├── data/
-│   │   └── event.ts           # Tüm etkinlik verileri, tarihler, paydaşlar ve SSS tek kaynağı
-│   ├── game/                  # Canvas 2D oyun motoru, fizik, bölümler, ses ve durum yönetimi
-│   ├── seo/                   # Build-time statik HTML fallback ve Schema.org JSON-LD üreteci
+│   ├── components/            # Sayfa bölümleri, HUD, açılış ekranı, lazy oyun sarmalayıcı (GameSection), SSS ve testler
+│   ├── data/                  # Tüm etkinlik verileri, tarihler, paydaşlar ve SSS tek kaynağı (event.ts) + testler
+│   ├── game/                  # Canvas 2D oyun motoru, fizik, bölümler, ses, durum yönetimi ve testler
+│   ├── seo/                   # Build-time statik HTML fallback ve Schema.org JSON-LD üreteci + testler
 │   ├── styles/                # Tasarım token'ları, piksel stil kuralları ve responsive düzen
 │   ├── test/                  # Vitest / jsdom test kurulumu
 │   ├── App.tsx
 │   └── main.tsx
-├── .github/workflows/ci.yml   # GitHub Actions doğrulama hattı (lint + test + build)
 ├── .oxlintrc.json             # TypeScript 7 uyumlu statik analiz kuralları (oxlint)
 ├── firebase.json              # Firebase Hosting yapılandırması (dist/, build-assets immutable, güvenlik başlıkları)
 ├── .firebaserc                # Varsayılan Firebase projesi (konyagamejam)
 ├── index.html
 ├── package.json
+├── package-lock.json
 ├── tsconfig.json
 ├── vite.config.ts
 └── vitest.config.ts
@@ -68,10 +70,13 @@
 
 ## Kurulum ve Çalıştırma
 
-Gereksinimler: **Node.js 22.22.2+** (`engines.node: ">=22.22.2"`, Vite 8 / Vitest 5 / jsdom 31 alt sınırı) ve **npm** (depoda mevcut `bun.lock` korunmuştur).
+Gereksinimler: **Node.js 22.22.2+** (`engines.node: ">=22.22.2"`, Vite 8 / Vitest 5 / jsdom 31 alt sınırı) ve **npm**.
 
 ```bash
-# Bağımlılıkları yükle
+# Kilit dosyasından temiz kurulum (önerilen)
+npm ci
+
+# veya standart kurulum
 npm install
 
 # Yerel geliştirme sunucusunu başlat (http://localhost:3000)
@@ -103,13 +108,13 @@ npm run preview
 
 ## Firebase Hosting ile Yayınlama
 
-Proje [Firebase Hosting](https://firebase.google.com/docs/hosting) üzerinde `konyagamejam` projesi altında yayınlanacak şekilde yapılandırılmıştır (`firebase.json` ve `.firebaserc`). Canlı yayın öncesi mutlaka yerel önizleme veya Firebase Hosting preview channel üzerinden doğrulama yapılmalıdır.
+Proje [Firebase Hosting](https://firebase.google.com/docs/hosting) üzerinde `konyagamejam` projesi altında yayınlanacak şekilde yapılandırılmıştır (`firebase.json` ve `.firebaserc`). Canlı yayın öncesi `npm run verify` ile tüm testlerin ve derlemenin geçtiği doğrulanmalıdır.
 
 ```bash
 # Firebase CLI ile oturum aç (ilk kurulumda)
 firebase login
 
-# Derle ve canlıya al (yalnızca onaylı sürümde)
+# Derle ve canlıya al
 npm run deploy
 ```
 
@@ -119,13 +124,14 @@ npm run deploy
 
 ## Etkinlik Verilerini Düzenleme
 
-Tüm etkinlik tarihleri, kontenjanlar, müracaat metni, kurumsal paydaşlar, logo yolları ve SSS yanıtları tek merkezden yönetilir:
+Tüm etkinlik tarihleri, kontenjanlar, çevrim içi eğitim bağlantısı, müracaat metni, kurumsal paydaşlar, logo yolları ve SSS yanıtları tek merkezden yönetilir:
 
 - **`src/data/event.ts`**
-  - `applicationMethod: "school_genctek_advisor"`
-  - `applicationDeadline: null`, `applicationUrl: null`, `collectPersonalData: false`
-  - Kurum logoları onaylı dosyalarla eklendiğinde `stakeholders.*.logoPath` alanlarına yerel yol (ör. `/assets/logos/...`) yazılabilir; `null` bırakıldığında okunabilir kurum adı gösterilir.
-  - 18 Aralık 2026 kamp başlangıcına kalan tam takvim günü sayısı Türkiye saat dilimine (`Europe/Istanbul`) göre hesaplanır; açıklanmamış saat/dakika verisi uydurulmaz.
+  - **Çevrim İçi Eğitim (`training`):** `9–13 Aralık 2026` (`19:30–22:30`), `Microsoft Teams` platformu, `meetingUrl` ve `qrCodePath` alanları. Tüm GençTEK öğrencilerine açıktır.
+  - **Konaklamalı Kamp (`camp`):** `18–20 Aralık 2026` (`48 saat`), `Mehmet Tuza Pakpen MTAL Pansiyonu`, `quotaCount: 30` (`30 erkek öğrenci`).
+  - **Müracaat (`application`):** `applicationMethod: "school_genctek_advisor"`, `applicationDeadline: null`, `applicationUrl: null`, `collectPersonalData: false`.
+  - **Görsel Yolları:** `eventLogoPath`, `training.qrCodePath` ve `stakeholders.*.logoPath` alanları yerel varlıklara (`/assets/logos/...`, `/assets/aistudio/...`) işaret eder; `logoPath` değeri `null` bırakıldığında okunabilir kurum adı gösterilir.
+  - **Sayaç Kuralı:** 18 Aralık 2026 kamp başlangıcına kalan tam takvim günü sayısı Türkiye saat dilimine (`Europe/Istanbul`) göre hesaplanır; açıklanmamış saat/dakika verisi uydurulmaz.
 
 ---
 
@@ -135,6 +141,7 @@ Tüm etkinlik tarihleri, kontenjanlar, müracaat metni, kurumsal paydaşlar, log
 | :--- | :--- | :--- |
 | Piksel Sprite & Sahneler | `src/components/PixelArt.tsx` & `src/game/renderer.ts` | Proje için sıfırdan üretilmiş özgün 8-bit SVG ve Canvas çizimleri. Haricî hotlink veya Nintendo/Mario kopya görseli içermez. |
 | 8-Bit Müzik & Efektler | `src/game/audio.ts` (Web Audio API) | Pulse/square, triangle ve noise kanallarıyla tarayıcıda gerçek zamanlı sentezlenen özgün besteler. İlk etkileşime kadar sessizdir. |
+| Resmî Logolar & Etkinlik Görselleri | `public/assets/logos/` & `public/assets/aistudio/*.png` | Onaylı etkinlik/kurum logoları, EğitiJAM rozeti ve Microsoft Teams eğitim QR kodu. |
 | Başlık & Piksel Yazı Tipi | Google Fonts — `Press Start 2P` + `Pixelify Sans` (`latin-ext`) | SIL Open Font License (OFL). Türkçe `İ/ı/Ş/ş/Ğ/ğ/Ç/ç/Ö/ö/Ü/ü` karakter desteği doğrulanmıştır. |
 | Gövde Yazı Tipi | Google Fonts — `IBM Plex Mono` (`latin-ext`) | SIL Open Font License (OFL). |
 
@@ -142,10 +149,10 @@ Tüm etkinlik tarihleri, kontenjanlar, müracaat metni, kurumsal paydaşlar, log
 
 ## Doğrulama ve Test Ayrımı
 
-### Otomatik Doğrulama (`npm run verify`)
-- **Tip & Statik Analiz (`npm run lint`)**: `tsc --noEmit` ve TypeScript 7 ile uyumlu `oxlint` (`typescript`, `react`, `jsx-a11y` kuralları; `typescript-eslint` TS 7.0 desteğine sahip olmadığı için `oxlint` seçilmiştir).
-- **Birim & Entegrasyon Testleri (`npm run test`)**: Vitest + Testing Library + jsdom ile İstanbul tarih/gece yarısı sınırı, `EVENT_DATA` değişmez kuralları, 4 mikro oyun kombinasyonu için deterministik fizik/bölüm geçilebilirliği, RAF yaşam döngüsü, ses/intro niyet ayrımı, klavye izolasyonu, modal `inert`/odak koruması ve build-time SEO/JSON-LD çıktısı doğrulanır.
-- **Üretim Derlemesi (`npm run build`)**: `BonusGame` bileşeninin lazy chunk olarak ayrılması ve `dist/index.html` içine statik HTML + JSON-LD gömülmesi doğrulanır.
+### Otomatik Doğrulama (`npm run verify` & GitHub Actions CI)
+- **Tip & Statik Analiz (`npm run lint`)**: `tsc --noEmit` ve TypeScript 7 ile uyumlu `oxlint` (`typescript`, `react`, `jsx-a11y` kuralları; `typescript-eslint` TS 7.0 desteğine sahip olmadığı için `oxlint` kullanılmaktadır).
+- **Birim & Entegrasyon Testleri (`npm run test`)**: Vitest + Testing Library + jsdom üzerinde **13 test dosyası (58 test)** ile İstanbul tarih/gece yarısı sınırı, `EVENT_DATA` değişmez kuralları, çevrim içi eğitim / toplantı aksiyonları, 4 mikro oyun kombinasyonu için deterministik fizik/bölüm geçilebilirliği, RAF yaşam döngüsü, ses/intro niyet ayrımı, klavye izolasyonu, modal `inert`/odak koruması ve build-time SEO/JSON-LD çıktısı doğrulanır.
+- **Üretim Derlemesi (`npm run build`)**: `BonusGame` bileşeninin lazy chunk olarak ayrılması, `dist/index.html` içine statik HTML + JSON-LD gömülmesi ve `dist/404.html` / `dist/sitemap.xml` / `dist/robots.txt` üretimi doğrulanır.
 
 ### Manuel Tarayıcı ve Gerçek Cihaz Kontrol Listesi
 Aşağıdaki görsel, çoklu dokunmatik ve tarayıcıya bağlı akışlar gerçek cihaz / tarayıcı üzerinde ayrıca doğrulanmalıdır:
