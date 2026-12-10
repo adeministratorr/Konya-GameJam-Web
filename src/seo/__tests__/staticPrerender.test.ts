@@ -52,6 +52,8 @@ describe('Static HTML prerender & Schema.org JSON-LD (TECH-07 / T13)', () => {
     expect(html).toContain(EVENT_DATA.training.hours ?? '');
     expect(html).toContain(EVENT_DATA.training.platform ?? '');
     expect(html).toContain(EVENT_DATA.training.meetingUrl ?? '');
+    expect(html).toContain(EVENT_DATA.training.meetingId ?? '');
+    expect(html).toContain(EVENT_DATA.training.meetingPasscode ?? '');
     expect(html).toContain(EVENT_DATA.application.officialStatement);
 
     // No intro overlay, no personal-data collection forms

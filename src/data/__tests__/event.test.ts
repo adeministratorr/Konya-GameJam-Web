@@ -20,9 +20,13 @@ describe('EVENT_DATA immutable rules & single source of truth (T12)', () => {
     expect(EVENT_DATA.training.quotaLabel).toContain('Kontenjan sınırı yok');
     expect(EVENT_DATA.training.dates).toBe('9–13 Aralık 2026 (Çarşamba–Pazar)');
     expect(EVENT_DATA.training.hours).toBe('19:30–22:30');
-    expect(EVENT_DATA.training.platform).toBe('Microsoft Teams');
-    expect(EVENT_DATA.training.meetingUrl).toBe('https://meb.ai/7bLHFH');
-    expect(EVENT_DATA.training.qrCodePath).toBe('/assets/aistudio/image_d5a77e20.png');
+    expect(EVENT_DATA.training.platform).toBe('Zoom');
+    expect(EVENT_DATA.training.meetingUrl).toBe(
+      'https://us04web.zoom.us/j/77981732843?pwd=3Q5PkJL00PFmvpe2VLrjomKH2hLCnX.1'
+    );
+    expect(EVENT_DATA.training.meetingId).toBe('779 8173 2843');
+    expect(EVENT_DATA.training.meetingPasscode).toBe('p93DY5');
+    expect(EVENT_DATA.training.qrCodePath).toBeNull();
 
     expect(EVENT_DATA.camp.dateRangeText).toBe('18–20 Aralık 2026');
     expect(EVENT_DATA.camp.startDateIso).toBe('2026-12-18');

@@ -90,19 +90,19 @@ describe('EventHero dynamic Europe/Istanbul day counter & single-source tips (TE
     expect(screen.getByText(EVENT_DATA.application.officialStatement)).toBeInTheDocument();
   });
 
-  it('renders top online training announcement strip with direct Teams link and QR jump in Hero', () => {
+  it('renders top online training announcement strip with direct Zoom link and QR jump in Hero', () => {
     render(<EventHero />);
-    const teamsLink = screen.getByRole('link', { name: /TEAMS İLE KATIL/i });
-    expect(teamsLink).toHaveAttribute('href', EVENT_DATA.training.meetingUrl);
-    expect(teamsLink).toHaveAttribute('target', '_blank');
-    expect(teamsLink).toHaveAttribute('rel', 'noopener noreferrer');
+    const zoomLink = screen.getByRole('link', { name: /ZOOM İLE KATIL/i });
+    expect(zoomLink).toHaveAttribute('href', EVENT_DATA.training.meetingUrl);
+    expect(zoomLink).toHaveAttribute('target', '_blank');
+    expect(zoomLink).toHaveAttribute('rel', 'noopener noreferrer');
 
     const qrJump = screen.getByRole('link', { name: /QR KOD & DETAY/i });
     expect(qrJump).toHaveAttribute('href', '#training');
     expect(screen.getByText(/9–13 Aralık 2026 \(Çarşamba–Pazar\) · 19:30–22:30/)).toBeInTheDocument();
   });
 
-  it('shows compact online training strip with Teams link on IntroScreen and preserves Enter navigation', () => {
+  it('shows compact online training strip with Zoom link on IntroScreen and preserves Enter navigation', () => {
     const onComplete = vi.fn();
     render(
       <IntroScreen
@@ -113,13 +113,13 @@ describe('EventHero dynamic Europe/Istanbul day counter & single-source tips (TE
       />
     );
 
-    const teamsLink = screen.getByRole('link', { name: /TEAMS İLE KATIL/i });
-    expect(teamsLink).toHaveAttribute('href', EVENT_DATA.training.meetingUrl);
-    expect(teamsLink).toHaveAttribute('target', '_blank');
-    expect(teamsLink).toHaveAttribute('rel', 'noopener noreferrer');
+    const zoomLink = screen.getByRole('link', { name: /ZOOM İLE KATIL/i });
+    expect(zoomLink).toHaveAttribute('href', EVENT_DATA.training.meetingUrl);
+    expect(zoomLink).toHaveAttribute('target', '_blank');
+    expect(zoomLink).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByText(/9–13 Aralık 2026 \(Çarşamba–Pazar\) · 19:30–22:30/)).toBeInTheDocument();
 
-    teamsLink.focus();
+    zoomLink.focus();
     fireEvent.keyDown(window, { code: 'Enter', key: 'Enter' });
     act(() => {
       vi.advanceTimersByTime(1000);

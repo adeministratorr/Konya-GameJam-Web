@@ -151,10 +151,20 @@ export function buildStaticFallbackHtml(): string {
             <li>Tarih: ${escapeHtml(EVENT_DATA.training.dates ?? EVENT_DATA.training.announcementFallback)}</li>
             <li>Saat: ${escapeHtml(EVENT_DATA.training.hours ?? EVENT_DATA.training.announcementFallback)}</li>
             <li>Platform: ${escapeHtml(EVENT_DATA.training.platform ?? EVENT_DATA.training.announcementFallback)}</li>
+            ${
+              EVENT_DATA.training.meetingId
+                ? `<li>Toplantı Kimliği: ${escapeHtml(EVENT_DATA.training.meetingId)}</li>`
+                : ''
+            }
+            ${
+              EVENT_DATA.training.meetingPasscode
+                ? `<li>Parola: ${escapeHtml(EVENT_DATA.training.meetingPasscode)}</li>`
+                : ''
+            }
           </ul>
           ${
             EVENT_DATA.training.meetingUrl
-              ? `<p><a href="${escapeHtml(EVENT_DATA.training.meetingUrl)}" target="_blank" rel="noopener noreferrer" class="text-[#FFD34E] underline">Microsoft Teams Oturumuna Katıl</a></p>`
+              ? `<p><a href="${escapeHtml(EVENT_DATA.training.meetingUrl)}" target="_blank" rel="noopener noreferrer" class="text-[#FFD34E] underline">${escapeHtml(EVENT_DATA.training.platform ?? 'Çevrim İçi')} Oturumuna Katıl</a></p>`
               : ''
           }
         </section>

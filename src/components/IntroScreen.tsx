@@ -216,7 +216,7 @@ export function IntroScreen({
             </p>
           </div>
 
-          {/* Online Training & Direct Teams Strip */}
+          {/* Online Training & Direct Zoom Strip */}
           {EVENT_DATA.training.dates && (
             <div
               aria-label="Çevrim içi eğitim bilgileri"
@@ -239,7 +239,7 @@ export function IntroScreen({
                   data-intro-action="secondary"
                   className="pixel-btn bg-[#256829] hover:bg-[#2E7D32] text-white text-xs sm:text-sm whitespace-nowrap shrink-0"
                 >
-                  TEAMS İLE KATIL
+                  ZOOM İLE KATIL
                 </a>
               )}
             </div>

@@ -73,6 +73,8 @@ export interface EventData {
     endDateIso: string | null;
     platform: string | null;
     meetingUrl: string | null;
+    meetingId: string | null;
+    meetingPasscode: string | null;
     qrCodePath: string | null;
     announcementFallback: string;
     themesNote: string;
@@ -150,9 +152,11 @@ export const EVENT_DATA: EventData = {
     hours: '19:30–22:30',
     startDateIso: '2026-12-09',
     endDateIso: '2026-12-13',
-    platform: 'Microsoft Teams',
-    meetingUrl: 'https://meb.ai/7bLHFH',
-    qrCodePath: '/assets/aistudio/image_d5a77e20.png',
+    platform: 'Zoom',
+    meetingUrl: 'https://us04web.zoom.us/j/77981732843?pwd=3Q5PkJL00PFmvpe2VLrjomKH2hLCnX.1',
+    meetingId: '779 8173 2843',
+    meetingPasscode: 'p93DY5',
+    qrCodePath: null,
     announcementFallback: 'Ayrıntılar duyurulacaktır',
     themesNote:
       'Aşağıdaki başlıklar ilan edilmiş kesin müfredat değil, eğitim sürecinde ele alınması öngörülen genel öğrenme temalarıdır.',
@@ -355,7 +359,7 @@ export const EVENT_DATA: EventData = {
       id: 'training',
       code: 'TRAINING',
       title: 'Çevrim İçi Eğitim',
-      subtitle: '9–13 Aralık 2026 · 19:30–22:30 · Microsoft Teams · Herkese açık',
+      subtitle: '9–13 Aralık 2026 · 19:30–22:30 · Zoom · Herkese açık',
       href: '#training',
       cartridgeStage: 1,
       cartridgeLabel: 'FİKİR YÜKLENİYOR',
@@ -416,7 +420,7 @@ export const EVENT_DATA: EventData = {
       id: 'faq-training-how',
       question: 'Eğitim nasıl ve kim tarafından verilecek?',
       answer:
-        'Eğitimler 9–13 Aralık 2026 (Çarşamba–Pazar) tarihlerinde 19:30–22:30 saatleri arasında Microsoft Teams üzerinden, Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle çevrim içi olarak verilecektir. Toplantı katılım bağlantısı ve QR kodu Çevrim İçi Eğitim bölümünde yer almaktadır.',
+        'Eğitimler 9–13 Aralık 2026 (Çarşamba–Pazar) tarihlerinde 19:30–22:30 saatleri arasında Zoom üzerinden, Konya Teknik Üniversitesi Dijital Oyun Tasarımı Topluluğu iş birliğiyle çevrim içi olarak verilecektir. Toplantı katılım bağlantısı, Toplantı Kimliği, Parola ve QR kodu Çevrim İçi Eğitim bölümünde yer almaktadır.',
     },
     {
       id: 'faq-apply',

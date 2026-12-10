@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EVENT_DATA } from '../data/event';
 import { CartridgeIcon, PixelCloud } from './PixelArt';
+import { QrCodeSvg } from './QrCodeSvg';
 import { RoamingParade } from './RoamingSprites';
 
 type CopyStatus = 'idle' | 'copied' | 'error';
@@ -8,7 +9,6 @@ type CopyStatus = 'idle' | 'copied' | 'error';
 export function TrainingWorld() {
   const { training } = EVENT_DATA;
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
-  const [qrLoadFailed, setQrLoadFailed] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -57,6 +57,8 @@ export function TrainingWorld() {
       scheduleReset();
     }
   };
+
+  const platformLabel = training.platform ?? 'Çevrim İçi';
 
   return (
     <section
@@ -139,7 +141,7 @@ export function TrainingWorld() {
           </div>
         </div>
 
-        {/* Microsoft Teams Live Session & QR Code Card */}
+        {/* Zoom Live Session, Meeting ID/Passcode & QR Code Card */}
         {training.meetingUrl && (
           <div
             aria-labelledby="training-join-heading"
@@ -147,21 +149,43 @@ export function TrainingWorld() {
           >
             <div className="md:col-span-8">
               <p className="font-hud text-[10px] text-[#256829]">
-                CANLI EĞİTİM KATILIMI · {(training.platform ?? 'ÇEVRİM İÇİ').toUpperCase()}
+                CANLI EĞİTİM KATILIMI · {platformLabel.toUpperCase()}
               </p>
               <h3
                 id="training-join-heading"
                 className="mt-2 font-pixel text-2xl sm:text-3xl font-bold text-[#141426] [text-wrap:balance]"
               >
-                Microsoft Teams Oturumuna Katıl
+                Zoom Oturumuna Katıl
               </h3>
               <p className="mt-2 font-body text-sm text-[#393B57] leading-relaxed">
                 <strong className="text-[#141426] tabular-nums">{training.dates}</strong> tarihlerinde her akşam{' '}
-                <strong className="text-[#256829] tabular-nums">{training.hours}</strong> saatleri arasında aşağıdaki bağlantıdan veya sağdaki QR kodu telefonunuzla okutarak eğitime doğrudan katılabilirsiniz.
+                <strong className="text-[#256829] tabular-nums">{training.hours}</strong> saatleri arasında aşağıdaki bağlantıdan, Toplantı Kimliği ve Parola ile ya da sağdaki QR kodu telefonunuzla okutarak eğitime doğrudan katılabilirsiniz.
               </p>
 
+              {/* Meeting ID & Passcode */}
+              {(training.meetingId || training.meetingPasscode) && (
+                <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {training.meetingId && (
+                    <div className="bg-[#FFF1C1] border-2 border-[#141426] px-3.5 py-2.5">
+                      <dt className="font-hud text-[9px] text-[#256829]">TOPLANTI KİMLİĞİ</dt>
+                      <dd className="mt-1 font-mono text-sm sm:text-base font-bold text-[#141426] tabular-nums select-all">
+                        {training.meetingId}
+                      </dd>
+                    </div>
+                  )}
+                  {training.meetingPasscode && (
+                    <div className="bg-[#FFF1C1] border-2 border-[#141426] px-3.5 py-2.5">
+                      <dt className="font-hud text-[9px] text-[#256829]">PAROLA</dt>
+                      <dd className="mt-1 font-mono text-sm sm:text-base font-bold text-[#141426] select-all">
+                        {training.meetingPasscode}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+
               {/* Verified Meeting URL Preview */}
-              <div className="mt-4 bg-[#F5F8FF] border-2 border-[#141426]/20 px-3 py-2.5 font-mono text-xs text-[#141426] break-all select-all">
+              <div className="mt-3 bg-[#F5F8FF] border-2 border-[#141426]/20 px-3 py-2.5 font-mono text-xs text-[#141426] break-all select-all">
                 {training.meetingUrl}
               </div>
 
@@ -173,7 +197,7 @@ export function TrainingWorld() {
                   rel="noopener noreferrer"
                   className="pixel-btn pixel-btn-gold text-sm sm:text-base whitespace-nowrap shrink-0"
                 >
-                  TEAMS İLE KATIL
+                  ZOOM İLE KATIL
                 </a>
                 <button
                   type="button"
@@ -188,39 +212,25 @@ export function TrainingWorld() {
                 aria-live="polite"
                 className="block mt-2.5 min-h-[20px] font-body text-xs font-semibold text-[#256829]"
               >
-                {copyStatus === 'copied' &&
-                  'Microsoft Teams toplantı bağlantısı panoya kopyalandı.'}
+                {copyStatus === 'copied' && 'Zoom toplantı bağlantısı panoya kopyalandı.'}
                 {copyStatus === 'error' && (
                   <span className="text-[#B94C20]">
-                    Pano erişimi engellendi; yukarıdaki bağlantıyı seçerek kopyalayabilir veya Teams ile Katıl butonunu kullanabilirsiniz.
+                    Pano erişimi engellendi; yukarıdaki bağlantıyı seçerek kopyalayabilir veya Zoom ile Katıl butonunu kullanabilirsiniz.
                   </span>
                 )}
               </output>
             </div>
 
-            {/* Scannable QR Code Column */}
+            {/* Scannable Zoom QR Code Column */}
             <div className="md:col-span-4 flex flex-col items-center md:items-end">
               <div className="w-full max-w-[236px] bg-white border-4 border-[#141426] p-3 flex flex-col items-center text-center">
-                {training.qrCodePath && !qrLoadFailed ? (
-                  <img
-                    src={training.qrCodePath}
-                    alt="GençTEK Konya Çevrim İçi Eğitim Microsoft Teams QR Kodu"
-                    referrerPolicy="no-referrer"
-                    onError={() => setQrLoadFailed(true)}
-                    className="w-44 h-44 sm:w-48 sm:h-48 object-contain"
-                  />
-                ) : (
-                  <div className="w-44 h-44 sm:w-48 sm:h-48 bg-[#FFF1C1] border-2 border-[#141426] p-4 flex flex-col items-center justify-center text-center">
-                    <p className="font-pixel text-sm font-bold text-[#141426]">
-                      TEAMS QR KODU
-                    </p>
-                    <p className="mt-2 font-body text-xs text-[#393B57]">
-                      Görsel yüklenemedi. Yandaki &quot;Teams ile Katıl&quot; bağlantısını kullanabilirsiniz.
-                    </p>
-                  </div>
-                )}
+                <QrCodeSvg
+                  value={training.meetingUrl}
+                  label="GençTEK Konya Çevrim İçi Eğitim Zoom QR Kodu"
+                  className="w-44 h-44 sm:w-48 sm:h-48"
+                />
                 <p className="mt-2 font-pixel text-xs font-bold text-[#141426]">
-                  QR KODU OKUT · DERSE KATIL
+                  QR KODU OKUT · ZOOM&apos;A KATIL
                 </p>
                 <p className="mt-0.5 font-body text-[11px] text-[#393B57] tabular-nums">
                   9–13 Aralık · 19:30–22:30
